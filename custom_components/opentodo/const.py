@@ -19,6 +19,7 @@ CONF_SCAN_INTERVAL: Final = "scan_interval"
 CONF_QUICK_ADD: Final = "quick_add"
 CONF_PUSH: Final = "push"
 CONF_HA_URL: Final = "ha_url"
+CONF_ZONES: Final = "zones"
 
 DEFAULT_COMPLETED_DAYS: Final = 1
 DEFAULT_SCAN_INTERVAL: Final = 2  # minutes
@@ -30,9 +31,23 @@ DATA_WEBHOOK_ID: Final = "webhook_id"
 DATA_REMOTE_WEBHOOK_ID: Final = "remote_webhook_id"
 DATA_REMOTE_WEBHOOK_SECRET: Final = "remote_webhook_secret"
 DATA_REMOTE_WEBHOOK_URL: Final = "remote_webhook_url"
+# OpenTodo accepted a zone list from this entry, so it keeps places to remove
+# when zones are turned off or the entry is removed.
+DATA_ZONES_SENT: Final = "zones_sent"
 
 # Retry creating the OpenTodo webhook this often while it cannot be created.
 PUSH_RETRY_INTERVAL: Final = timedelta(hours=1)
+
+# Zones: wait this long after a zone change so a burst is sent once, send the
+# whole list again this often (the server writes nothing for an unchanged list),
+# and retry this soon after OpenTodo could not be reached.
+ZONES_DEBOUNCE_SECONDS: Final = 2.0
+ZONES_RESYNC_INTERVAL: Final = timedelta(hours=1)
+ZONES_RETRY_DELAY: Final = timedelta(minutes=5)
+# Limits of PUT /api/v1/places/home-assistant.
+MAX_ZONES: Final = 100
+MAX_ZONE_ID_LENGTH: Final = 255
+MAX_ZONE_NAME_LENGTH: Final = 200
 
 INBOX_KEY: Final = "inbox"
 TODAY_KEY: Final = "today"
@@ -71,6 +86,8 @@ EVENT_TASK_DUE: Final = "opentodo_task_due"
 ISSUE_PUSH_PRIVATE: Final = "push_private_network"
 ISSUE_PUSH_FAILED: Final = "push_failed"
 ISSUE_ENCRYPTED: Final = "encrypted_account"
+ISSUE_ZONES_UNSUPPORTED: Final = "zones_unsupported"
+ISSUE_ZONES_FAILED: Final = "zones_failed"
 
 CIPHERTEXT_PREFIX: Final = "enc:v1:"
 

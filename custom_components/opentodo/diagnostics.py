@@ -48,6 +48,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: OpenTod
             else None,
             "last_update_success": coordinator.last_update_success,
         },
+        "zones": coordinator.zone_sync.diagnostics() if coordinator.zone_sync else None,
         "counts": {
             "tasks": len(tasks),
             "open": sum(1 for t in tasks if logic.is_open(t)),
