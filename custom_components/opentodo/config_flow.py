@@ -37,6 +37,7 @@ from .const import (
     CONF_SCAN_INTERVAL,
     CONF_TODAY_LIST,
     CONF_VERIFY_SSL,
+    CONF_ZONES,
     DEFAULT_COMPLETED_DAYS,
     DEFAULT_SCAN_INTERVAL,
     DOCS_URL,
@@ -260,6 +261,7 @@ class OpenTodoOptionsFlow(OptionsFlowWithReload):
                 ),
                 vol.Required(CONF_PUSH, default=options.get(CONF_PUSH, True)): BooleanSelector(),
                 vol.Optional(CONF_HA_URL, description={"suggested_value": options.get(CONF_HA_URL)}): URL_SELECTOR,
+                vol.Required(CONF_ZONES, default=options.get(CONF_ZONES, True)): BooleanSelector(),
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema, description_placeholders=PLACEHOLDERS)

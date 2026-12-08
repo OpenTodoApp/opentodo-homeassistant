@@ -13,6 +13,7 @@ from .const import CONF_VERIFY_SSL, DOMAIN
 from .coordinator import OpenTodoConfigEntry, OpenTodoCoordinator
 from .push import PushManager, async_remove_remote
 from .services import async_setup_services
+from .zones import ZoneSync, async_remove_zones
 
 PLATFORMS: list[Platform] = [Platform.CALENDAR, Platform.SENSOR, Platform.TODO]
 
@@ -36,7 +37,7 @@ def _client(hass: HomeAssistant, entry: OpenTodoConfigEntry) -> OpenTodoClient:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: OpenTodoConfigEntry) -> bool:
-    """Fetch the account, then set up the platforms and instant updates."""
+    """Fetch the account, then set up the platforms, instant updates and zones."""
     coordinator = OpenTodoCoordinator(hass, entry, _client(hass, entry))
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
@@ -44,14 +45,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: OpenTodoConfigEntry) -> 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     coordinator.async_start_due_tracking()
     await PushManager(hass, entry, coordinator).async_setup()
+    await ZoneSync(hass, entry, coordinator).async_setup()
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: OpenTodoConfigEntry) -> bool:
-    """Unload the platforms (the OpenTodo webhook stays for the next start)."""
+    """Unload the platforms (the OpenTodo webhook and zones stay for the next start)."""
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: OpenTodoConfigEntry) -> None:
-    """Delete the OpenTodo webhook this entry created."""
-    await async_remove_remote(hass, entry, _client(hass, entry))
+    """Delete the OpenTodo webhook this entry created and the places its zones made."""
+    client = _client(hass, entry)
+    await async_remove_remote(hass, entry, client)
+    await async_remove_zones(hass, entry, client)

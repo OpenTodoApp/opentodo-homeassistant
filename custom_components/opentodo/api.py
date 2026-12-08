@@ -170,6 +170,18 @@ class OpenTodoClient:
         """Read a quick-add line with the account's language, projects and labels."""
         return await self._request("POST", "/api/v1/quick-add/parse", body={"line": line, "today": today, "now": now})
 
+    # Saved locations
+
+    async def sync_zones(self, zones: list[dict[str, Any]]) -> dict[str, Any]:
+        """Make the account's Home Assistant saved locations match `zones`.
+
+        `zones` is the whole list, `[{id, name, lat, lon}]`; an empty list removes
+        every place that came from Home Assistant. The answer counts what changed,
+        `{created, updated, removed}`; the same list again changes nothing.
+        """
+        data = await self._request("PUT", "/api/v1/places/home-assistant", body={"zones": zones})
+        return data if isinstance(data, dict) else {}
+
     # Webhooks
 
     async def webhooks(self) -> list[dict[str, Any]]:

@@ -8,8 +8,10 @@ It starts both containers on a private Docker network, installs the integration
 into Home Assistant, sets it up through the config flow REST API, and checks
 both directions: tasks added and completed in OpenTodo reach Home Assistant at
 once (webhook) with `opentodo_task_*` events; tasks added and completed in Home
-Assistant (to-do actions, the add_task action and Assist) reach OpenTodo. It
-then turns the owner's private network switch off and checks the repair issue.
+Assistant (to-do actions, the add_task action and Assist) reach OpenTodo; Home
+Assistant's zones become OpenTodo saved locations and follow a zone added,
+renamed, moved and deleted, and turning the option off removes them. It then
+turns the owner's private network switch off and checks the repair issue.
 Everything it starts is removed at the end unless E2E_KEEP=1.
 
 Environment: E2E_HA_IMAGE, E2E_OT_IMAGE, E2E_PREFIX (container names),
@@ -34,7 +36,8 @@ from zoneinfo import ZoneInfo
 import aiohttp
 
 HA_IMAGE = os.environ.get("E2E_HA_IMAGE", "ghcr.io/home-assistant/home-assistant:2026.10.4")
-OT_IMAGE = os.environ.get("E2E_OT_IMAGE", "ghcr.io/pixari/opentodo:0.12.0")
+# 1.17 is the first OpenTodo that takes Home Assistant zones.
+OT_IMAGE = os.environ.get("E2E_OT_IMAGE", "ghcr.io/opentodoapp/opentodo:1.17.2")
 PREFIX = os.environ.get("E2E_PREFIX", "st-ha-a-e2e")
 HA_PORT = int(os.environ.get("E2E_HA_PORT", "19202"))
 OT_PORT = int(os.environ.get("E2E_OT_PORT", "19201"))
@@ -60,6 +63,8 @@ def local_today():
 CONFIGURATION = f"""
 homeassistant:
   name: E2E
+  latitude: 45.4642
+  longitude: 9.19
   time_zone: Europe/Rome
   country: IT
   unit_system: metric
@@ -67,6 +72,11 @@ homeassistant:
 http:
   server_port: 8123
 default_config:
+zone:
+  - name: Office
+    latitude: 45.4781
+    longitude: 9.2272
+    radius: 150
 logger:
   default: warning
   logs:
@@ -192,6 +202,11 @@ class OpenTodo:
             text = await resp.text()
             assert resp.status < 400, f"{method} {path}: {resp.status} {text}"
             return json.loads(text) if text else None
+
+    async def zone_places(self) -> dict[str, dict[str, Any]]:
+        """Live saved locations that follow a Home Assistant zone, by name."""
+        places = (await self.api("GET", "/places"))["places"]
+        return {p["name"]: p for p in places if p.get("managed_by") == "homeassistant"}
 
     async def task(self, title: str) -> dict[str, Any] | None:
         tasks = (await self.api("GET", "/tasks"))["tasks"]
@@ -404,6 +419,72 @@ async def run() -> None:
         assert (await ot.task("Bread"))["completed_at"]
         step("Assist: 'add bread to the Home list' and 'check off bread from the Home list'")
 
+        # Home Assistant's zones -> OpenTodo saved locations.
+        async def zone_places_are(expected: dict[str, tuple[float, float]]) -> Any:
+            places = await ot.zone_places()
+            found = {name: (p["geo"]["lat"], p["geo"]["lon"]) for name, p in places.items()}
+            return found == expected
+
+        office = (45.4781, 9.2272)
+        await eventually(lambda: zone_places_are({"E2E": (45.4642, 9.19), "Office": office}), "zones at start", 30)
+        step("zones at start: Home (E2E) and Office are OpenTodo saved locations")
+
+        cabin = await ha.ws({"type": "zone/create", "name": "Cabin", "latitude": 46.0, "longitude": 10.0})
+        expected = {"E2E": (45.4642, 9.19), "Office": office, "Cabin": (46.0, 10.0)}
+        places = await eventually(lambda: _when(zone_places_are(expected), ot.zone_places()), "a new zone", 15)
+        cabin_place = places["Cabin"]["id"]
+        # A task at the cabin, linked to its place the way the app links it: a copy and the place id.
+        chop = await ot.api(
+            "POST",
+            "/tasks",
+            {"title": "Chop wood", "location": {"name": "Cabin", "lat": 46.0, "lon": 10.0, "place_id": cabin_place}},
+        )
+        chop_before = await ot.api("GET", f"/tasks/{chop['id']}")
+
+        async def chop_unchanged() -> None:
+            assert await ot.api("GET", f"/tasks/{chop['id']}") == chop_before, "the task was changed"
+
+        await ha.ws(
+            {
+                "type": "zone/update",
+                "zone_id": cabin["id"],
+                "name": "Mountain cabin",
+                "latitude": 46.123456,
+                "longitude": 10.5,
+                "radius": 100,
+            }
+        )
+        expected = {"E2E": (45.4642, 9.19), "Office": office, "Mountain cabin": (46.123456, 10.5)}
+        places = await eventually(
+            lambda: _when(zone_places_are(expected), ot.zone_places()), "a renamed and moved zone", 15
+        )
+        # Same place, new name and point: the task's link now shows them, the task itself is untouched.
+        assert places["Mountain cabin"]["id"] == cabin_place, places
+        assert chop_before["location"]["place_id"] == cabin_place
+        await chop_unchanged()
+        step("zone renamed and moved: the same OpenTodo location changed, the linked task follows it untouched")
+
+        await ha.ws({"type": "zone/delete", "zone_id": cabin["id"]})
+        await eventually(lambda: zone_places_are({"E2E": (45.4642, 9.19), "Office": office}), "a deleted zone", 15)
+        await chop_unchanged()
+        step("zone deleted: its location removed, the task keeps its own copy and link")
+
+        await ha.ws({"type": "zone/create", "name": "Cabin", "latitude": 46.0, "longitude": 10.0})
+        expected = {"E2E": (45.4642, 9.19), "Office": office, "Cabin": (46.0, 10.0)}
+        places = await eventually(lambda: _when(zone_places_are(expected), ot.zone_places()), "a zone back", 15)
+        assert places["Cabin"]["id"] == cabin_place, places
+        await chop_unchanged()
+        step("zone created again: the same location is restored and the task's link finds it")
+
+        flow = await ha.rest("POST", "/api/config/config_entries/options/flow", {"handler": entry_id})
+        values = {field["name"]: field.get("default") for field in flow["data_schema"] if "default" in field}
+        values["zones"] = False
+        result = await ha.rest("POST", f"/api/config/config_entries/options/flow/{flow['flow_id']}", values)
+        assert result["type"] == "create_entry", result
+        await eventually(lambda: zone_places_are({}), "zones removed with the option off", 30)
+        await chop_unchanged()
+        step("zones option off: the zone locations are removed from OpenTodo, tasks untouched")
+
         # Owner switches private network targets off: polling and a repair issue.
         await ot.allow_private(False)
         for hook in (await ot.api("GET", "/webhooks"))["webhooks"]:
@@ -425,6 +506,14 @@ async def run() -> None:
 
 async def _async(value: Any) -> Any:
     return value
+
+
+async def _when(condition: Any, then: Any) -> Any:
+    """`then`'s result once `condition` holds, else None (closes `then` when unused)."""
+    if await condition:
+        return await then
+    then.close()
+    return None
 
 
 async def _items_contain(ha: HomeAssistant, entity_id: str, summary: str, status: str) -> bool:
