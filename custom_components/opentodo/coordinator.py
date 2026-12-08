@@ -6,7 +6,7 @@ import asyncio
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta, tzinfo
 import logging
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
@@ -36,6 +36,9 @@ from .const import (
     ISSUE_ENCRYPTED,
     SCOPE_READ,
 )
+
+if TYPE_CHECKING:
+    from .zones import ZoneSync
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -104,6 +107,7 @@ class OpenTodoCoordinator(DataUpdateCoordinator[OpenTodoData]):
         self.client = client
         self.push_active = False
         self.push_error: str | None = None
+        self.zone_sync: ZoneSync | None = None
         self._due_checked: datetime = dt_util.now()
         self._seen_deliveries: list[str] = []
 

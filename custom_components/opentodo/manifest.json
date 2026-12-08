@@ -1,6 +1,9 @@
 {
   "domain": "opentodo",
   "name": "OpenTodo",
+  "after_dependencies": [
+    "zone"
+  ],
   "codeowners": [
     "@pixari"
   ],

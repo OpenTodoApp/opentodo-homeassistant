@@ -13,6 +13,7 @@ It talks only to your own OpenTodo server. It needs no extra Python packages and
 - **Action**: `opentodo.add_task` adds a task (quick-add syntax, optional project, due date, priority, labels and notes) and returns it.
 - **Assist**: "add bread to the Home list" and "check off bread from the Home list" work through Home Assistant's own list intents.
 - **Instant updates**: the integration creates an OpenTodo webhook that calls Home Assistant, so changes arrive within a second. Without it, it checks every few minutes.
+- **Zones as saved locations**: Home Assistant's zones are offered in OpenTodo when you give a task a location, and follow your changes in Home Assistant.
 
 ## Install
 
@@ -24,7 +25,7 @@ Through [HACS](https://hacs.xyz):
 
 By hand: copy `custom_components/opentodo` into the `custom_components` folder of your Home Assistant configuration and restart.
 
-It needs Home Assistant 2026.3 or later and OpenTodo 0.12 or later.
+It needs Home Assistant 2026.3 or later and OpenTodo 0.12 or later; zones as saved locations need OpenTodo 1.17 or later.
 
 ## Set up
 
@@ -51,6 +52,18 @@ OpenTodo refuses webhooks to private network addresses unless its owner allows t
 
 If OpenTodo cannot reach Home Assistant at the address Home Assistant knows itself by (for example because they run in different Docker networks), set **Home Assistant address for OpenTodo** in the integration's options.
 
+## Zones
+
+Home Assistant's zones become [saved locations](https://open-todo.app/docs/locations-and-places/) in OpenTodo, so the places you already keep in Home Assistant are offered when you give a task a location, and its location reminders can use them. Home Assistant stays the source:
+
+- The integration sends the whole zone list once Home Assistant has started, a few seconds after a zone is added, renamed, moved or removed, and every hour. A list that did not change writes nothing in OpenTodo; a zone location changed in an older OpenTodo app gets Home Assistant's values back.
+- Each zone is identified by its entity id (`zone.home`, `zone.office`, …), like the automation in OpenTodo's guide, so switching from that automation keeps the same locations. Changing a zone's entity id makes it a new location.
+- Every zone is sent, passive ones included; a zone without coordinates is skipped, a name is cut at 200 characters, and above 100 zones (OpenTodo's limit) the rest are left out with a warning in the log. Who is in a zone is never sent.
+- Locations you made in OpenTodo are never touched. A zone location cannot be edited or deleted in OpenTodo; change the zone in Home Assistant.
+- A removed zone, turning **Send zones to OpenTodo** off, or removing the integration removes the zone locations from OpenTodo; tasks that use one keep the location as it was set.
+
+It needs a **Full access** token (a Read only token sends nothing) and OpenTodo 1.17 or later. When OpenTodo cannot be reached the list is sent again after five minutes. When it refuses the list, or is too old for it, a repair issue says why and the integration tries again within an hour. If you used the `rest_command` automation from OpenTodo's guide, you can remove it.
+
 ## Options
 
 | Option | Default | Meaning |
@@ -62,6 +75,7 @@ If OpenTodo cannot reach Home Assistant at the address Home Assistant knows itse
 | Check for changes every | 2 minutes | With instant updates working, at least every 15 minutes. |
 | Instant updates | on | The webhook described above. |
 | Home Assistant address for OpenTodo | empty | Only when the usual address does not work. |
+| Send zones to OpenTodo | on | Zones as saved locations, described above. |
 
 ## Events
 
@@ -101,6 +115,13 @@ uv venv -p 3.14 .venv
 uv pip install -p .venv/bin/python -r requirements_test.txt
 .venv/bin/python -m pytest tests --cov
 python tests_e2e/e2e.py   # real OpenTodo and Home Assistant containers; needs Docker
+```
+
+Without a local Python 3.14, the unit tests run in a container:
+
+```bash
+docker run --rm -v "$PWD":/src -w /src python:3.14-slim \
+  sh -c "pip install -q -r requirements_test.txt && python -m pytest tests -p no:cacheprovider"
 ```
 
 ## Licence

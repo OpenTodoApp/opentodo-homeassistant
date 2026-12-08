@@ -2,8 +2,8 @@
 
 It implements the routes the integration uses with the shapes of docs/api.md:
 bearer tokens with scopes, tasks/projects/labels/sections/reminders, the
-quick-add parser (a small subset of the grammar), and webhooks with the owner's
-private network switch.
+quick-add parser (a small subset of the grammar), webhooks with the owner's
+private network switch, and the Home Assistant zones route for saved locations.
 """
 
 from __future__ import annotations
@@ -57,6 +57,9 @@ class FakeOpenTodo:
         self.sections: dict[str, dict[str, Any]] = {}
         self.reminders: dict[str, dict[str, Any]] = {}
         self.webhooks: dict[str, dict[str, Any]] = {}
+        # Saved locations by id; zone places use the id "ha:<zone id>".
+        self.places: dict[str, dict[str, Any]] = {}
+        self.zones_supported = True
         self.requests: list[tuple[str, str, Any]] = []
         self.fail_next_write: tuple[int, str, str] | None = None
         for method in ("GET", "POST", "PATCH", "DELETE", "PUT"):
@@ -159,6 +162,8 @@ class FakeOpenTodo:
             return self._json(method, url, 200, self._parse(data["line"], data.get("today")))
         if name == "webhooks":
             return self._webhooks(method, url, parts, data)
+        if path == "/api/v1/places/home-assistant" and method == "PUT" and self.zones_supported:
+            return self._sync_zones(method, url, data)
         store = {
             "tasks": self.tasks,
             "projects": self.projects,
@@ -288,6 +293,62 @@ class FakeOpenTodo:
     @staticmethod
     def _public_hook(hook: dict[str, Any]) -> dict[str, Any]:
         return {k: v for k, v in hook.items() if k != "secret"}
+
+    def add_place(self, name: str, **fields: Any) -> dict[str, Any]:
+        """Add a saved location made in OpenTodo."""
+        place = {"id": fields.pop("id", str(uuid.uuid4())), "name": name, "managed_by": "", "deleted_at": None}
+        place.update(fields)
+        self.places[place["id"]] = place
+        return place
+
+    def zone_places(self) -> dict[str, dict[str, Any]]:
+        """Live places that follow a Home Assistant zone, by zone id."""
+        return {
+            p["id"].removeprefix("ha:"): p
+            for p in self.places.values()
+            if p.get("managed_by") == "homeassistant" and not p.get("deleted_at")
+        }
+
+    def _sync_zones(self, method: str, url: URL, data: Any) -> AiohttpClientMockResponse:
+        """PUT /api/v1/places/home-assistant, with the server's checks and reconciliation."""
+        zones = data.get("zones") if isinstance(data, dict) else None
+        if not isinstance(zones, list):
+            return self._error(method, url, 400, "invalid_input", "zones: required, a list")
+        if len(zones) > 100:
+            return self._error(method, url, 400, "invalid_input", "zones: at most 100")
+        seen: set[str] = set()
+        for i, zone in enumerate(zones):
+            name = str(zone.get("name") or "").strip()
+            lat, lon = zone.get("lat"), zone.get("lon")
+            if not zone.get("id") or len(zone["id"]) > 255 or zone["id"] in seen:
+                return self._error(method, url, 400, "invalid_input", f"zones[{i}].id: required and unique")
+            if not name or len(name) > 200:
+                return self._error(method, url, 400, "invalid_input", f"zones[{i}].name: 1 to 200 characters")
+            if not isinstance(lat, int | float) or not isinstance(lon, int | float) or abs(lat) > 90 or abs(lon) > 180:
+                return self._error(method, url, 400, "invalid_input", f"zones[{i}]: lat and lon are required")
+            seen.add(zone["id"])
+        if self.encrypted:
+            return self._error(method, url, 409, "encryption_enabled", "end-to-end encryption")
+        counts = {"created": 0, "updated": 0, "removed": 0}
+        for zone in zones:
+            place_id = f"ha:{zone['id']}"
+            fields = {"name": zone["name"].strip(), "geo": {"lat": round(zone["lat"], 6), "lon": round(zone["lon"], 6)}}
+            place = self.places.get(place_id)
+            if place is None:
+                self.places[place_id] = {"id": place_id, **fields, "managed_by": "homeassistant", "deleted_at": None}
+                counts["created"] += 1
+                continue
+            changed = {k: v for k, v in fields.items() if place.get(k) != v}
+            if place.get("deleted_at"):
+                changed["deleted_at"] = None
+            if changed:
+                place.update(changed)
+                counts["updated"] += 1
+        for zone_id, place in self.zone_places().items():
+            if zone_id not in seen:
+                place["deleted_at"] = now_ms()
+                counts["removed"] += 1
+        return self._json(method, url, 200, counts)
 
     def _parse(self, line: str, today: str | None) -> dict[str, Any]:
         """A small part of the quick-add grammar: today, tomorrow, #project, @label, p1-p4."""
