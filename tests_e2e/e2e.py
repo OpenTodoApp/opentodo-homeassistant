@@ -431,7 +431,19 @@ async def run() -> None:
 
         cabin = await ha.ws({"type": "zone/create", "name": "Cabin", "latitude": 46.0, "longitude": 10.0})
         expected = {"E2E": (45.4642, 9.19), "Office": office, "Cabin": (46.0, 10.0)}
-        await eventually(lambda: zone_places_are(expected), "a new zone", 15)
+        places = await eventually(lambda: _when(zone_places_are(expected), ot.zone_places()), "a new zone", 15)
+        cabin_place = places["Cabin"]["id"]
+        # A task at the cabin, linked to its place the way the app links it: a copy and the place id.
+        chop = await ot.api(
+            "POST",
+            "/tasks",
+            {"title": "Chop wood", "location": {"name": "Cabin", "lat": 46.0, "lon": 10.0, "place_id": cabin_place}},
+        )
+        chop_before = await ot.api("GET", f"/tasks/{chop['id']}")
+
+        async def chop_unchanged() -> None:
+            assert await ot.api("GET", f"/tasks/{chop['id']}") == chop_before, "the task was changed"
+
         await ha.ws(
             {
                 "type": "zone/update",
@@ -443,10 +455,26 @@ async def run() -> None:
             }
         )
         expected = {"E2E": (45.4642, 9.19), "Office": office, "Mountain cabin": (46.123456, 10.5)}
-        await eventually(lambda: zone_places_are(expected), "a renamed and moved zone", 15)
+        places = await eventually(
+            lambda: _when(zone_places_are(expected), ot.zone_places()), "a renamed and moved zone", 15
+        )
+        # Same place, new name and point: the task's link now shows them, the task itself is untouched.
+        assert places["Mountain cabin"]["id"] == cabin_place, places
+        assert chop_before["location"]["place_id"] == cabin_place
+        await chop_unchanged()
+        step("zone renamed and moved: the same OpenTodo location changed, the linked task follows it untouched")
+
         await ha.ws({"type": "zone/delete", "zone_id": cabin["id"]})
         await eventually(lambda: zone_places_are({"E2E": (45.4642, 9.19), "Office": office}), "a deleted zone", 15)
-        step("zone added, renamed and moved, then deleted in Home Assistant: OpenTodo followed each change")
+        await chop_unchanged()
+        step("zone deleted: its location removed, the task keeps its own copy and link")
+
+        await ha.ws({"type": "zone/create", "name": "Cabin", "latitude": 46.0, "longitude": 10.0})
+        expected = {"E2E": (45.4642, 9.19), "Office": office, "Cabin": (46.0, 10.0)}
+        places = await eventually(lambda: _when(zone_places_are(expected), ot.zone_places()), "a zone back", 15)
+        assert places["Cabin"]["id"] == cabin_place, places
+        await chop_unchanged()
+        step("zone created again: the same location is restored and the task's link finds it")
 
         flow = await ha.rest("POST", "/api/config/config_entries/options/flow", {"handler": entry_id})
         values = {field["name"]: field.get("default") for field in flow["data_schema"] if "default" in field}
@@ -454,7 +482,8 @@ async def run() -> None:
         result = await ha.rest("POST", f"/api/config/config_entries/options/flow/{flow['flow_id']}", values)
         assert result["type"] == "create_entry", result
         await eventually(lambda: zone_places_are({}), "zones removed with the option off", 30)
-        step("zones option off: the zone locations are removed from OpenTodo")
+        await chop_unchanged()
+        step("zones option off: the zone locations are removed from OpenTodo, tasks untouched")
 
         # Owner switches private network targets off: polling and a repair issue.
         await ot.allow_private(False)
@@ -477,6 +506,14 @@ async def run() -> None:
 
 async def _async(value: Any) -> Any:
     return value
+
+
+async def _when(condition: Any, then: Any) -> Any:
+    """`then`'s result once `condition` holds, else None (closes `then` when unused)."""
+    if await condition:
+        return await then
+    then.close()
+    return None
 
 
 async def _items_contain(ha: HomeAssistant, entity_id: str, summary: str, status: str) -> bool:
