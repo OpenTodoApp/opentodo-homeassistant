@@ -57,10 +57,13 @@ If OpenTodo cannot reach Home Assistant at the address Home Assistant knows itse
 Home Assistant's zones become [saved locations](https://open-todo.app/docs/locations-and-places/) in OpenTodo, so the places you already keep in Home Assistant are offered when you give a task a location, and its location reminders can use them. Home Assistant stays the source:
 
 - The integration sends the whole zone list once Home Assistant has started, a few seconds after a zone is added, renamed, moved or removed, and every hour. A list that did not change writes nothing in OpenTodo; a zone location changed in an older OpenTodo app gets Home Assistant's values back.
-- Each zone is identified by its entity id (`zone.home`, `zone.office`, …), like the automation in OpenTodo's guide, so switching from that automation keeps the same locations. Changing a zone's entity id makes it a new location.
+- Each zone is identified by its entity id (`zone.home`, `zone.office`, …), like the automation in OpenTodo's guide, so switching from that automation keeps the same locations. Renaming or moving a zone keeps its entity id and so its location: tasks linked to it show the new name and point, and their location reminders follow it. Changing the entity id, or renaming a zone written in YAML (its entity id comes from its name), makes it a new location; tasks linked to the old one keep their own copy.
 - Every zone is sent, passive ones included; a zone without coordinates is skipped, a name is cut at 200 characters, and above 100 zones (OpenTodo's limit) the rest are left out with a warning in the log. Who is in a zone is never sent.
 - Locations you made in OpenTodo are never touched. A zone location cannot be edited or deleted in OpenTodo; change the zone in Home Assistant.
 - A removed zone, turning **Send zones to OpenTodo** off, or removing the integration removes the zone locations from OpenTodo; tasks that use one keep the location as it was set.
+- Tasks are never changed: OpenTodo writes only the locations it keeps for Home Assistant, all of a list or none of it. A task keeps its link to a removed zone's location, and finds it again if the zone comes back with the same entity id.
+- Nothing is sent while the zones are not all set up (at start, or while a zone is unavailable), so a list never misses a zone by accident.
+- Connect one Home Assistant per OpenTodo account: two would each remove the other's zones.
 
 It needs a **Full access** token (a Read only token sends nothing) and OpenTodo 1.17 or later. When OpenTodo cannot be reached the list is sent again after five minutes. When it refuses the list, or is too old for it, a repair issue says why and the integration tries again within an hour. If you used the `rest_command` automation from OpenTodo's guide, you can remove it.
 

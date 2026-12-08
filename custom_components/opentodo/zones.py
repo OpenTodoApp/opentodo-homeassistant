@@ -12,6 +12,19 @@ old app changed gets Home Assistant's values back). A zone's id is its entity
 id, like the automation in OpenTodo's guide, so switching from that automation
 keeps the same places. Turning the option off or removing the integration sends
 an empty list: the places go, and tasks keep their own copy of the location.
+
+Data safety. OpenTodo applies a list as one all-or-nothing batch and only ever
+writes the places it keeps for Home Assistant: never a task, never a location
+made in OpenTodo. A task linked to a zone's place keeps its `place_id` and its
+own copy of the location; OpenTodo shows the place's current name and point
+while it exists, its copy after the place is removed, and the place again when
+the zone comes back (a zone's place id depends only on the account and the zone
+id). So a list must never miss a zone by accident, and the integration sends
+nothing while its view of the zones may be incomplete: before the zone
+integration is loaded, without `zone.home` (it always exists once zones are
+set up), or while a zone is a placeholder the entity registry restored at
+start. Sending the same list again is harmless, so a request that timed out is
+simply sent again.
 """
 
 from __future__ import annotations
@@ -22,7 +35,7 @@ import logging
 import math
 from typing import Any
 
-from homeassistant.const import ATTR_LATITUDE, ATTR_LONGITUDE
+from homeassistant.const import ATTR_LATITUDE, ATTR_LONGITUDE, STATE_UNAVAILABLE
 from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.debounce import Debouncer
@@ -60,6 +73,10 @@ HOME_ZONE = "zone.home"
 # Refusals that say the server has no such route: an OpenTodo older than 1.17.
 UNSUPPORTED_STATUSES = {404, 405}
 
+# The attribute of a placeholder state the entity registry writes for an entity
+# whose integration has not set it up (yet).
+ATTR_RESTORED = "restored"
+
 
 def _coordinate(value: Any, limit: float) -> float | None:
     """A finite number within ±limit, rounded like OpenTodo stores it; None otherwise."""
@@ -71,11 +88,22 @@ def _coordinate(value: Any, limit: float) -> float | None:
     return round(number, 6)
 
 
+def zones_complete(hass: HomeAssistant) -> bool:
+    """Whether the zone states can be trusted as the whole list (see "Data safety" above)."""
+    if ZONE_DOMAIN not in hass.config.components or hass.states.get(HOME_ZONE) is None:
+        return False
+    return not any(
+        state.state == STATE_UNAVAILABLE or state.attributes.get(ATTR_RESTORED)
+        for state in hass.states.async_all(ZONE_DOMAIN)
+    )
+
+
 def zone_list(hass: HomeAssistant) -> list[dict[str, Any]]:
     """Home Assistant's zones in the shape OpenTodo takes, home first, then by entity id.
 
-    A zone without valid coordinates is left out. Above OpenTodo's limit of 100
-    zones the rest is left out too, so the list is still accepted.
+    A zone without valid coordinates is left out (OpenTodo would refuse the whole
+    list). The list is not capped here: `async_send` keeps OpenTodo's first 100
+    and logs the others, so the order decides which (home always first).
     """
     zones: list[dict[str, Any]] = []
     for state in hass.states.async_all(ZONE_DOMAIN):
@@ -87,14 +115,6 @@ def zone_list(hass: HomeAssistant) -> list[dict[str, Any]]:
         name = str(state.name).strip()[:MAX_ZONE_NAME_LENGTH].strip() or state.object_id
         zones.append({"id": state.entity_id, "name": name, "lat": lat, "lon": lon})
     zones.sort(key=lambda zone: (zone["id"] != HOME_ZONE, zone["id"]))
-    if len(zones) > MAX_ZONES:
-        _LOGGER.warning(
-            "OpenTodo keeps at most %d zones; %d are not sent: %s",
-            MAX_ZONES,
-            len(zones) - MAX_ZONES,
-            ", ".join(zone["id"] for zone in zones[MAX_ZONES:]),
-        )
-        del zones[MAX_ZONES:]
     return zones
 
 
@@ -179,7 +199,7 @@ class ZoneSync:
     @callback
     def _zones_changed(self, _event: Event[EventStateChangedData]) -> None:
         """A zone changed: send the list unless only its state (who is in it) did."""
-        if zone_list(self.hass) != self.sent:
+        if zone_list(self.hass)[:MAX_ZONES] != self.sent:
             self._debouncer.async_schedule_call()
 
     @callback
@@ -212,13 +232,21 @@ class ZoneSync:
         Returns whether OpenTodo has the current list.
         """
         async with self._lock:
-            if ZONE_DOMAIN not in self.hass.config.components:
-                # Without the zone integration the list would be empty and remove every place.
-                _LOGGER.debug("The zone integration is not loaded; zones are not sent to OpenTodo")
+            if not zones_complete(self.hass):
+                # A partial list would remove places; the next zone change sends it.
+                _LOGGER.debug("The zones are not all set up yet; they are not sent to OpenTodo")
                 return False
             zones = zone_list(self.hass)
-            if not force and zones == self.sent:
+            if not force and zones[:MAX_ZONES] == self.sent:
                 return True
+            if len(zones) > MAX_ZONES:
+                _LOGGER.warning(
+                    "OpenTodo keeps at most %d zones; %d are not sent: %s",
+                    MAX_ZONES,
+                    len(zones) - MAX_ZONES,
+                    ", ".join(zone["id"] for zone in zones[MAX_ZONES:]),
+                )
+                del zones[MAX_ZONES:]
             if not await self._put(zones):
                 return False
             self.sent = zones

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncGenerator
+import copy
 from datetime import timedelta
 from typing import Any
 
@@ -166,6 +167,10 @@ async def test_list_cleaned_and_capped(
     assert next(z for z in sent if z["id"] == "zone.long")["name"] == "x" * 200
     assert "at most 100 zones" in caplog.text
     assert not issues(hass, setup_zones)
+    caplog.clear()
+    hass.states.async_set("zone.office", "1", hass.states.get("zone.office").attributes)
+    await tick(hass, freezer, DEBOUNCE_MINUTES)
+    assert "at most 100 zones" not in caplog.text
 
 
 async def test_hourly_resync_restores(
@@ -176,6 +181,71 @@ async def test_hourly_resync_restores(
     await tick(hass, freezer, 60)
     assert len(puts(seeded)) == 2
     assert names(seeded)["zone.office"] == "Office"
+    await tick(hass, freezer, 60)
+    assert len(puts(seeded)) == 3
+    assert setup_zones.runtime_data.zone_sync.last_result == {"created": 0, "updated": 0, "removed": 0}
+
+
+async def test_tasks_never_touched(
+    hass: HomeAssistant, zones: None, config_entry: MockConfigEntry, freezer: Any, seeded: FakeOpenTodo
+) -> None:
+    """Through a zone's whole life, and with the option off, no task is changed.
+
+    A task linked to a zone's place keeps its link and its own copy: OpenTodo
+    shows the place's current values through the link, and the copy after the
+    place is removed.
+    """
+    seeded.add_task(
+        "Chop wood", id="t-cabin", location={"name": "Cabin", "lat": 46.0, "lon": 10.0, "place_id": "ha:zone.cabin"}
+    )
+    before = copy.deepcopy(seeded.tasks)
+    freezer.move_to(FROZEN)
+    config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    attrs = {"latitude": 46.0, "longitude": 10.0, "friendly_name": "Cabin"}
+    hass.states.async_set("zone.cabin", "0", attrs)
+    await tick(hass, freezer, DEBOUNCE_MINUTES)
+    hass.states.async_set("zone.cabin", "0", {**attrs, "friendly_name": "Mountain cabin", "latitude": 46.5})
+    await tick(hass, freezer, DEBOUNCE_MINUTES)
+    place = seeded.places["ha:zone.cabin"]
+    assert (place["name"], place["geo"]) == ("Mountain cabin", {"lat": 46.5, "lon": 10.0})
+    hass.states.async_remove("zone.cabin")
+    await tick(hass, freezer, DEBOUNCE_MINUTES)
+    hass.states.async_set("zone.cabin", "0", attrs)
+    await tick(hass, freezer, DEBOUNCE_MINUTES)
+    assert seeded.places["ha:zone.cabin"]["deleted_at"] is None
+    hass.config_entries.async_update_entry(config_entry, options={**config_entry.options, CONF_ZONES: False})
+    await hass.config_entries.async_reload(config_entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert seeded.tasks == before
+    assert not [r for r in seeded.requests if r[1].startswith("/api/v1/tasks") and r[0] != "GET"]
+
+
+async def test_restored_placeholder_waits(
+    hass: HomeAssistant, setup_zones: MockConfigEntry, seeded: FakeOpenTodo, freezer: Any
+) -> None:
+    """While a zone is a placeholder restored at start, nothing is sent, so no place is removed by mistake."""
+    hass.states.async_set("zone.cabin", "unavailable", {"restored": True, "friendly_name": "Cabin"})
+    hass.states.async_set("zone.office", "unavailable", {"restored": True, "friendly_name": "Office"})
+    await tick(hass, freezer, 60)
+    assert len(puts(seeded)) == 1
+    assert "zone.office" in names(seeded)
+    hass.states.async_set("zone.office", "0", {"latitude": 45.4781, "longitude": 9.2272, "friendly_name": "Office"})
+    hass.states.async_set("zone.cabin", "0", {"latitude": 46.0, "longitude": 10.0, "friendly_name": "Cabin"})
+    await tick(hass, freezer, DEBOUNCE_MINUTES)
+    assert len(puts(seeded)) == 2
+    assert set(names(seeded)) == {"zone.home", "zone.gym", "zone.office", "zone.cabin"}
+
+
+async def test_home_zone_missing_waits(
+    hass: HomeAssistant, setup_zones: MockConfigEntry, seeded: FakeOpenTodo, freezer: Any
+) -> None:
+    """Without zone.home the zones are not all set up: nothing is sent."""
+    hass.states.async_remove("zone.home")
+    await tick(hass, freezer, 60)
+    assert len(puts(seeded)) == 1
+    assert "zone.home" in names(seeded)
 
 
 async def test_unreachable_retried(
@@ -193,6 +263,34 @@ async def test_unreachable_retried(
     await tick(hass, freezer, 5)
     assert names(seeded)["zone.cabin"] == "Cabin"
     assert zone_sync.last_error is None
+
+
+async def test_change_supersedes_retry(
+    hass: HomeAssistant, setup_zones: MockConfigEntry, seeded: FakeOpenTodo, freezer: Any
+) -> None:
+    """A later successful send cancels the pending retry instead of sending twice."""
+    seeded.offline = True
+    hass.states.async_set("zone.cabin", "0", {"latitude": 46.0, "longitude": 10.0})
+    await tick(hass, freezer, DEBOUNCE_MINUTES)
+    seeded.offline = False
+    hass.states.async_set("zone.cabin", "0", {"latitude": 46.1, "longitude": 10.0})
+    await tick(hass, freezer, DEBOUNCE_MINUTES)
+    zone_sync = setup_zones.runtime_data.zone_sync
+    assert zone_sync.diagnostics()["retry_scheduled"] is False
+    sent = len(puts(seeded))
+    await tick(hass, freezer, 5)
+    assert len(puts(seeded)) == sent
+
+
+async def test_change_undone_sends_nothing(
+    hass: HomeAssistant, setup_zones: MockConfigEntry, seeded: FakeOpenTodo, freezer: Any
+) -> None:
+    """A zone moved and moved back within the delay sends nothing."""
+    state = hass.states.get("zone.office")
+    hass.states.async_set("zone.office", state.state, {**state.attributes, "latitude": 1.0})
+    hass.states.async_set("zone.office", state.state, state.attributes)
+    await tick(hass, freezer, DEBOUNCE_MINUTES)
+    assert len(puts(seeded)) == 1
 
 
 async def test_server_error_retried(
@@ -366,6 +464,15 @@ async def test_remove_entry_removes_places(
     await hass.async_block_till_done()
     assert puts(seeded)[-1] == []
     assert names(seeded) == {}
+
+
+async def test_remove_entry_offline(hass: HomeAssistant, setup_zones: MockConfigEntry, seeded: FakeOpenTodo) -> None:
+    """Removing the integration while OpenTodo cannot be reached still removes it in Home Assistant."""
+    seeded.offline = True
+    await hass.config_entries.async_remove(setup_zones.entry_id)
+    await hass.async_block_till_done()
+    assert hass.config_entries.async_get_entry(setup_zones.entry_id) is None
+    assert len(names(seeded)) == 3
 
 
 async def test_remove_entry_never_sent(
