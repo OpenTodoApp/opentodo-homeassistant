@@ -33,8 +33,8 @@ from zoneinfo import ZoneInfo
 
 import aiohttp
 
-HA_IMAGE = os.environ.get("E2E_HA_IMAGE", "ghcr.io/home-assistant/home-assistant:2026.10.4")
-OT_IMAGE = os.environ.get("E2E_OT_IMAGE", "ghcr.io/pixari/opentodo:0.12.0")
+HA_IMAGE = os.environ.get("E2E_HA_IMAGE", "ghcr.io/home-assistant/home-assistant:2026.12.2")
+OT_IMAGE = os.environ.get("E2E_OT_IMAGE", "ghcr.io/opentodoapp/opentodo:1.20.0")
 PREFIX = os.environ.get("E2E_PREFIX", "st-ha-a-e2e")
 HA_PORT = int(os.environ.get("E2E_HA_PORT", "19202"))
 OT_PORT = int(os.environ.get("E2E_OT_PORT", "19201"))
