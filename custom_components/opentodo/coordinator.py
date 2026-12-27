@@ -22,8 +22,10 @@ from .const import (
     CONF_COMPLETED_DAYS,
     CONF_QUICK_ADD,
     CONF_SCAN_INTERVAL,
+    CONF_WORKSPACES,
     DEFAULT_COMPLETED_DAYS,
     DEFAULT_SCAN_INTERVAL,
+    DEFAULT_WORKSPACE,
     DOCS_URL,
     DOMAIN,
     EVENT_TASK_ASSIGNED,
@@ -58,6 +60,7 @@ class OpenTodoData:
     projects: dict[str, dict[str, Any]] = field(default_factory=dict)
     labels: dict[str, dict[str, Any]] = field(default_factory=dict)
     sections: dict[str, dict[str, Any]] = field(default_factory=dict)
+    workspaces: dict[str, dict[str, Any]] = field(default_factory=dict)
 
     @property
     def user(self) -> dict[str, Any]:
@@ -84,6 +87,23 @@ class OpenTodoData:
     def archived_ids(self) -> set[str]:
         """Archived project ids."""
         return {p["id"] for p in self.projects.values() if p.get("archived")}
+
+    def workspace_key(self, workspace_id: str | None) -> str:
+        """The options' name for a workspace: its id, or DEFAULT_WORKSPACE.
+
+        A shared project of a workspace the account is not in shows in the default one, as in the app.
+        """
+        if not workspace_id:
+            return DEFAULT_WORKSPACE
+        if self.workspaces:
+            workspace = self.workspaces.get(workspace_id)
+            if workspace is None or workspace.get("default"):
+                return DEFAULT_WORKSPACE
+        return workspace_id
+
+    def task_workspace(self, task: dict[str, Any]) -> str:
+        """The workspace of a task, as the options name it."""
+        return self.workspace_key(logic.task_workspace_id(task, self.projects, self.tasks.get))
 
 
 class OpenTodoCoordinator(DataUpdateCoordinator[OpenTodoData]):
@@ -128,6 +148,30 @@ class OpenTodoCoordinator(DataUpdateCoordinator[OpenTodoData]):
         """How long completed tasks stay in the lists."""
         return int(self.config_entry.options.get(CONF_COMPLETED_DAYS, DEFAULT_COMPLETED_DAYS))
 
+    @property
+    def chosen_workspaces(self) -> list[str]:
+        """The workspaces to show; empty shows every one."""
+        return list(self.config_entry.options.get(CONF_WORKSPACES) or [])
+
+    def shows_project(self, project: dict[str, Any]) -> bool:
+        """Whether a project is in one of the chosen workspaces."""
+        chosen = self.chosen_workspaces
+        return not chosen or self.data.workspace_key(project.get("workspace_id")) in chosen
+
+    def shown_tasks(self) -> list[dict[str, Any]]:
+        """The tasks of the chosen workspaces."""
+        tasks = list(self.data.tasks.values())
+        chosen = self.chosen_workspaces
+        return [t for t in tasks if self.data.task_workspace(t) in chosen] if chosen else tasks
+
+    def _new_task_workspace(self) -> str | None:
+        """Where a task without a project goes, so that it shows in the lists; None is the default workspace."""
+        chosen = self.chosen_workspaces
+        if not chosen or DEFAULT_WORKSPACE in chosen:
+            return None
+        known = self.data.workspaces if self.data else {}
+        return next((w for w in chosen if not known or w in known), None)
+
     @callback
     def set_push_active(self, active: bool, error: str | None = None) -> None:
         """Record whether OpenTodo pushes changes, and poll less often while it does."""
@@ -140,13 +184,14 @@ class OpenTodoCoordinator(DataUpdateCoordinator[OpenTodoData]):
     async def _async_update_data(self) -> OpenTodoData:
         """Fetch everything, then derive events from what changed since last time."""
         try:
-            me, health, tasks, projects, labels, sections = await asyncio.gather(
+            me, health, tasks, projects, labels, sections, workspaces = await asyncio.gather(
                 self.client.me(),
                 self.client.health(),
                 self.client.tasks(),
                 self.client.projects(),
                 self.client.labels(),
                 self.client.sections(),
+                self.client.workspaces(),
             )
         except OpenTodoAuthError as err:
             raise ConfigEntryAuthFailed("The OpenTodo token was refused") from err
@@ -162,6 +207,7 @@ class OpenTodoCoordinator(DataUpdateCoordinator[OpenTodoData]):
             projects={p["id"]: p for p in projects if isinstance(p, dict) and "id" in p and not p.get("deleted_at")},
             labels={lb["id"]: lb for lb in labels if isinstance(lb, dict) and "id" in lb and not lb.get("deleted_at")},
             sections={s["id"]: s for s in sections if isinstance(s, dict) and "id" in s and not s.get("deleted_at")},
+            workspaces={w["id"]: w for w in workspaces if isinstance(w, dict) and "id" in w},
         )
         self._check_encryption(data)
         if self.data is not None and not self.push_active:
@@ -223,6 +269,15 @@ class OpenTodoCoordinator(DataUpdateCoordinator[OpenTodoData]):
         data = self.data
         project = data.projects.get(task.get("project_id") or "") if data else None
         labels = data.labels if data else {}
+        workspace_key = data.task_workspace(task) if data else DEFAULT_WORKSPACE
+        workspace = next(
+            (
+                w
+                for w in (data.workspaces.values() if data else ())
+                if w["id"] == workspace_key or (workspace_key == DEFAULT_WORKSPACE and w.get("default"))
+            ),
+            None,
+        )
         moment = logic.due_moment(task.get("due"), self.zone)
         payload: dict[str, Any] = {
             "config_entry_id": self.config_entry.entry_id,
@@ -231,6 +286,8 @@ class OpenTodoCoordinator(DataUpdateCoordinator[OpenTodoData]):
             "description": task.get("description") or "",
             "project_id": task.get("project_id"),
             "project_name": project.get("name") if project else None,
+            "workspace_id": workspace["id"] if workspace else None,
+            "workspace_name": workspace.get("name") if workspace else None,
             "due": moment.isoformat() if moment is not None else None,
             "deadline": task.get("deadline"),
             "priority": task.get("priority", 4),
@@ -467,6 +524,8 @@ class OpenTodoCoordinator(DataUpdateCoordinator[OpenTodoData]):
             body["labels"] = list(dict.fromkeys(label_ids))
         if not body["title"]:
             body["title"] = text.strip()
+        if not body["project_id"] and (workspace_id := self._new_task_workspace()):
+            body["workspace_id"] = workspace_id
         task = await self.async_write(self.client.create_task(body))
         for reminder in reminders:
             await self._create_reminder(task, reminder)

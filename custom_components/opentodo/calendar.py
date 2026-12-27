@@ -75,7 +75,7 @@ class OpenTodoCalendar(OpenTodoEntity, CalendarEntity):
             return []
         archived = data.archived_ids()
         events = []
-        for task in data.tasks.values():
+        for task in self.coordinator.shown_tasks():
             if task.get("project_id") in archived or (open_only and task.get("completed_at")):
                 continue
             if task.get("skipped"):

@@ -55,6 +55,7 @@ If OpenTodo cannot reach Home Assistant at the address Home Assistant knows itse
 
 | Option | Default | Meaning |
 | --- | --- | --- |
+| Workspaces | none chosen | Only the projects and tasks of the chosen workspaces appear in the lists, counts and calendar; none chosen shows all. Shown when the account has more than one workspace; needs a Full access token to list them. If the default workspace is not chosen, a task added without a project goes to the first chosen workspace. Events still fire for every workspace: filter them by `workspace_id`. |
 | Show every project | on | A list and a count for each project, new ones included. Off: choose projects. |
 | Show a Today list | on | The app's Today: due today or earlier, a deadline reached, or a start date come. |
 | Keep completed tasks visible | 1 day | 0 hides completed tasks. |
@@ -65,7 +66,7 @@ If OpenTodo cannot reach Home Assistant at the address Home Assistant knows itse
 
 ## Events
 
-Every event carries `task_id`, `title`, `description`, `project_id`, `project_name`, `due` (ISO date or date-time in Home Assistant's time zone), `deadline`, `priority`, `labels` (names), `assignee_id`, `completed_at`, `completed_by`, `series_id`, `url` (opens the task in OpenTodo), `delivery` (`push`, `poll` or `clock`), `source` (who changed it, from the webhook: `device`, `server`, `caldav`, `rule`, …) and, for changes, `changes` (`{field: {from, to}}`).
+Every event carries `task_id`, `title`, `description`, `project_id`, `project_name`, `workspace_id`, `workspace_name` (both empty with a Read only token), `due` (ISO date or date-time in Home Assistant's time zone), `deadline`, `priority`, `labels` (names), `assignee_id`, `completed_at`, `completed_by`, `series_id`, `url` (opens the task in OpenTodo), `delivery` (`push`, `poll` or `clock`), `source` (who changed it, from the webhook: `device`, `server`, `caldav`, `rule`, …) and, for changes, `changes` (`{field: {from, to}}`).
 
 - Completing a repeating task fires `opentodo_task_completed` for the completed occurrence (its `series_id` is the repeating task).
 - `opentodo_task_assigned` fires with `created` or `updated` when a task gets an assignee.

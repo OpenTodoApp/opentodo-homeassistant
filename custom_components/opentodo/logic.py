@@ -121,6 +121,21 @@ def is_inbox_task(task: Task, parent_of: Callable[[str], Task | None] | None = N
     return True
 
 
+def task_workspace_id(
+    task: Task, projects: Mapping[str, Mapping[str, Any]], parent_of: Callable[[str], Task | None]
+) -> str | None:
+    """A task's workspace: its project's, else its parent's, else its own (None is the default one)."""
+    for _ in range(MAX_DEPTH):
+        project = projects.get(task.get("project_id") or "")
+        if project is not None:
+            return project.get("workspace_id")
+        parent = parent_of(task["parent_id"]) if task.get("parent_id") else None
+        if parent is None:
+            break
+        task = parent
+    return task.get("workspace_id")
+
+
 def is_someday(task: Task) -> bool:
     """Parked in Someday."""
     return task.get("start") == "someday"

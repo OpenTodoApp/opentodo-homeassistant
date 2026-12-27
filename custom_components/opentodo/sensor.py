@@ -24,7 +24,7 @@ def today_tasks(coordinator: OpenTodoCoordinator) -> list[dict[str, Any]]:
     data = coordinator.data
     zone = coordinator.zone
     today = coordinator.today()
-    live = logic.without_archived(data.tasks.values(), data.archived_ids())
+    live = logic.without_archived(coordinator.shown_tasks(), data.archived_ids())
     tasks = [t for t in live if logic.in_today(t, today, zone)]
     return sorted(tasks, key=lambda t: logic.due_then_priority_key(t, zone))
 
@@ -40,7 +40,7 @@ def earlier_tasks(coordinator: OpenTodoCoordinator) -> list[dict[str, Any]]:
 def inbox_tasks(coordinator: OpenTodoCoordinator) -> list[dict[str, Any]]:
     """The Inbox: open tasks with no project and no schedule."""
     data = coordinator.data
-    tasks = [t for t in data.tasks.values() if logic.is_inbox_task(t, data.tasks.get)]
+    tasks = [t for t in coordinator.shown_tasks() if logic.is_inbox_task(t, data.tasks.get)]
     return logic.tree_order(tasks, data.sections)
 
 
@@ -146,9 +146,14 @@ class OpenTodoProjectSensor(OpenTodoEntity, SensorEntity):
 
     @property
     def available(self) -> bool:
-        """Unavailable once the project is deleted or archived."""
+        """Unavailable once the project is deleted, archived or in a workspace not shown."""
         project = self.coordinator.data.projects.get(self._project_id) if self.coordinator.data else None
-        return super().available and project is not None and not project.get("archived")
+        return (
+            super().available
+            and project is not None
+            and not project.get("archived")
+            and self.coordinator.shows_project(project)
+        )
 
     @property
     def native_value(self) -> int:

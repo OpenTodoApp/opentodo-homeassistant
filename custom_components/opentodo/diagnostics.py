@@ -59,6 +59,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: OpenTod
             "projects": len(data.projects) if data else 0,
             "archived_projects": len(data.archived_ids()) if data else 0,
             "shared_projects": sum(1 for p in data.projects.values() if p.get("role")) if data else 0,
+            "workspaces": len(data.workspaces) if data else 0,
             "labels": len(data.labels) if data else 0,
             "sections": len(data.sections) if data else 0,
         },

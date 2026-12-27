@@ -138,6 +138,15 @@ class OpenTodoClient:
         """Every live project the account can read."""
         return await self._list("projects")
 
+    async def workspaces(self) -> list[dict[str, Any]]:
+        """The account's workspaces; empty when the token may not list them or the server has none."""
+        try:
+            return await self._list("workspaces")
+        except OpenTodoApiError as err:
+            if err.status in (HTTPStatus.FORBIDDEN, HTTPStatus.NOT_FOUND):
+                return []
+            raise
+
     async def labels(self) -> list[dict[str, Any]]:
         """Every live label."""
         return await self._list("labels")
