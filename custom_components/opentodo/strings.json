@@ -60,6 +60,7 @@
         "title": "OpenTodo options",
         "description": "Choose the lists Home Assistant shows and how changes arrive. [More about each option]({docs_url})",
         "data": {
+          "workspaces": "Workspaces",
           "all_projects": "Show every project",
           "projects": "Projects",
           "today_list": "Show a Today list",
@@ -70,6 +71,7 @@
           "ha_url": "Home Assistant address for OpenTodo"
         },
         "data_description": {
+          "workspaces": "Only the projects and tasks of these workspaces appear in the lists, counts and calendar. Choose none to show every workspace.",
           "all_projects": "Each project gets a to-do list and a count, new projects included. Turn off to pick projects below.",
           "projects": "Used when \"Show every project\" is off.",
           "today_list": "A list with what the app shows in Today: due today or earlier, a deadline reached, or a start date come.",

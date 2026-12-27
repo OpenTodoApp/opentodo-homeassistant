@@ -56,6 +56,7 @@ class FakeOpenTodo:
         self.labels: dict[str, dict[str, Any]] = {}
         self.sections: dict[str, dict[str, Any]] = {}
         self.reminders: dict[str, dict[str, Any]] = {}
+        self.workspaces: list[dict[str, Any]] = [{"id": "ws-default", "name": "Personal", "default": True}]
         self.webhooks: dict[str, dict[str, Any]] = {}
         self.requests: list[tuple[str, str, Any]] = []
         self.fail_next_write: tuple[int, str, str] | None = None
@@ -157,6 +158,10 @@ class FakeOpenTodo:
         name = parts[0]
         if name == "quick-add" and method == "POST":
             return self._json(method, url, 200, self._parse(data["line"], data.get("today")))
+        if name == "workspaces":
+            if scope not in ("full", "admin"):
+                return self._error(method, url, 403, "insufficient_scope")
+            return self._json(method, url, 200, {"workspaces": self.workspaces})
         if name == "webhooks":
             return self._webhooks(method, url, parts, data)
         store = {

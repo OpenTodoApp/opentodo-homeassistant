@@ -11,6 +11,7 @@ MANUFACTURER: Final = "OpenTodo"
 CONF_VERIFY_SSL: Final = "verify_ssl"
 
 # Options
+CONF_WORKSPACES: Final = "workspaces"
 CONF_ALL_PROJECTS: Final = "all_projects"
 CONF_PROJECTS: Final = "projects"
 CONF_TODAY_LIST: Final = "today_list"
@@ -33,6 +34,9 @@ DATA_REMOTE_WEBHOOK_URL: Final = "remote_webhook_url"
 
 # Retry creating the OpenTodo webhook this often while it cannot be created.
 PUSH_RETRY_INTERVAL: Final = timedelta(hours=1)
+
+# The default workspace in the options: its items may carry no workspace id.
+DEFAULT_WORKSPACE: Final = "default"
 
 INBOX_KEY: Final = "inbox"
 TODAY_KEY: Final = "today"

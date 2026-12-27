@@ -37,8 +37,10 @@ from .const import (
     CONF_SCAN_INTERVAL,
     CONF_TODAY_LIST,
     CONF_VERIFY_SSL,
+    CONF_WORKSPACES,
     DEFAULT_COMPLETED_DAYS,
     DEFAULT_SCAN_INTERVAL,
+    DEFAULT_WORKSPACE,
     DOCS_URL,
     DOMAIN,
     MAX_SCAN_INTERVAL,
@@ -232,16 +234,33 @@ class OpenTodoOptionsFlow(OptionsFlowWithReload):
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """One form with every option."""
+        options = self.config_entry.options
         if user_input is not None:
             if not user_input.get(CONF_HA_URL):
                 user_input.pop(CONF_HA_URL, None)
+            if CONF_WORKSPACES not in user_input and CONF_WORKSPACES in options:
+                # The form had no such field (the token cannot list workspaces): keep the choice.
+                user_input[CONF_WORKSPACES] = options[CONF_WORKSPACES]
             return self.async_create_entry(data=user_input)
-        options = self.config_entry.options
         coordinator = getattr(self.config_entry, "runtime_data", None)
         projects = coordinator.data.active_projects() if coordinator is not None and coordinator.data else []
         choices = [SelectOptionDict(value=p["id"], label=str(p.get("name", p["id"]))) for p in projects]
+        workspaces = [
+            SelectOptionDict(
+                value=DEFAULT_WORKSPACE if w.get("default") else w["id"], label=str(w.get("name") or w["id"])
+            )
+            for w in (coordinator.data.workspaces.values() if coordinator is not None and coordinator.data else ())
+        ]
+        chosen = options.get(CONF_WORKSPACES, [])
+        workspace_field: dict[Any, Any] = {}
+        if len(workspaces) > 1 or (workspaces and chosen):
+            known = {w["value"] for w in workspaces}
+            workspace_field[vol.Optional(CONF_WORKSPACES, default=[w for w in chosen if w in known])] = SelectSelector(
+                SelectSelectorConfig(options=workspaces, multiple=True, mode=SelectSelectorMode.LIST)
+            )
         schema = vol.Schema(
             {
+                **workspace_field,
                 vol.Required(CONF_ALL_PROJECTS, default=options.get(CONF_ALL_PROJECTS, True)): BooleanSelector(),
                 vol.Optional(CONF_PROJECTS, default=options.get(CONF_PROJECTS, [])): SelectSelector(
                     SelectSelectorConfig(options=choices, multiple=True, mode=SelectSelectorMode.LIST)

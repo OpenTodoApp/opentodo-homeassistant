@@ -60,6 +60,7 @@
         "title": "OpenTodo-Optionen",
         "description": "Wähle, welche Listen Home Assistant zeigt und wie Änderungen ankommen. [Mehr zu jeder Option]({docs_url})",
         "data": {
+          "workspaces": "Arbeitsbereiche",
           "all_projects": "Alle Projekte zeigen",
           "projects": "Projekte",
           "today_list": "Eine Liste Heute zeigen",
@@ -70,6 +71,7 @@
           "ha_url": "Adresse von Home Assistant für OpenTodo"
         },
         "data_description": {
+          "workspaces": "Nur Projekte und Aufgaben dieser Arbeitsbereiche erscheinen in Listen, Zählern und Kalender. Ohne Auswahl werden alle Arbeitsbereiche gezeigt.",
           "all_projects": "Jedes Projekt bekommt eine To-do-Liste und einen Zähler, auch neue Projekte. Ausschalten, um unten Projekte zu wählen.",
           "projects": "Gilt, wenn \"Alle Projekte zeigen\" aus ist.",
           "today_list": "Eine Liste mit dem, was die App unter Heute zeigt: heute oder früher fällig, eine erreichte Frist oder ein gekommenes Startdatum.",

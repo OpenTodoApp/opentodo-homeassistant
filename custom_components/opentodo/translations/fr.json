@@ -60,6 +60,7 @@
         "title": "Options d'OpenTodo",
         "description": "Choisissez les listes que Home Assistant affiche et la façon dont les changements arrivent. [En savoir plus sur chaque option]({docs_url})",
         "data": {
+          "workspaces": "Espaces de travail",
           "all_projects": "Afficher tous les projets",
           "projects": "Projets",
           "today_list": "Afficher une liste Aujourd'hui",
@@ -70,6 +71,7 @@
           "ha_url": "Adresse de Home Assistant pour OpenTodo"
         },
         "data_description": {
+          "workspaces": "Seuls les projets et les tâches de ces espaces de travail apparaissent dans les listes, les compteurs et le calendrier. Sans sélection, tous sont affichés.",
           "all_projects": "Chaque projet a une liste de tâches et un compteur, nouveaux projets compris. Désactivez pour choisir les projets ci-dessous.",
           "projects": "Utilisé quand « Afficher tous les projets » est désactivé.",
           "today_list": "Une liste avec ce que l'app montre dans Aujourd'hui : à faire aujourd'hui ou avant, une échéance atteinte ou une date de début arrivée.",

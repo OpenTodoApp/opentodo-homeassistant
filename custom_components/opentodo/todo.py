@@ -31,7 +31,9 @@ WRITE_FEATURES = (
 def exposed_projects(coordinator: OpenTodoCoordinator) -> list[dict[str, Any]]:
     """The projects that get a list (and a count), per the options."""
     options = coordinator.config_entry.options
-    projects = coordinator.data.active_projects() if coordinator.data else []
+    projects = (
+        [p for p in coordinator.data.active_projects() if coordinator.shows_project(p)] if coordinator.data else []
+    )
     if options.get(CONF_ALL_PROJECTS, True):
         return projects
     chosen = set(options.get(CONF_PROJECTS) or [])
@@ -98,13 +100,13 @@ class OpenTodoListEntity(OpenTodoEntity, TodoListEntity):
 
     @property
     def available(self) -> bool:
-        """A project list is unavailable once its project is deleted or archived."""
+        """A project list is unavailable once its project is deleted, archived or in a workspace not shown."""
         if not super().available:
             return False
         if self.project_id is None:
             return True
         project = self.coordinator.data.projects.get(self._key)
-        return project is not None and not project.get("archived")
+        return project is not None and not project.get("archived") and self.coordinator.shows_project(project)
 
     @callback
     def _handle_coordinator_update(self) -> None:
@@ -136,7 +138,7 @@ class OpenTodoListEntity(OpenTodoEntity, TodoListEntity):
         cutoff_ms = (dt_util.utcnow() - timedelta(days=self.coordinator.completed_days)).timestamp() * 1000
         open_tasks: list[dict[str, Any]] = []
         done: list[dict[str, Any]] = []
-        for task in data.tasks.values():
+        for task in self.coordinator.shown_tasks():
             if task.get("deleted_at") or not self._belongs(task, data, today):
                 continue
             completed = task.get("completed_at")

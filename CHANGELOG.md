@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Workspaces** option: show only the projects and tasks of the workspaces you choose in the lists, counts and calendar.
+- Events and the `opentodo.add_task` response carry `workspace_id` and `workspace_name`.
+
 ## 0.1.0 (2026-10-25)
 
 First release.
