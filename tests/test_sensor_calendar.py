@@ -32,6 +32,18 @@ async def test_counts(hass: HomeAssistant, seeded: FakeOpenTodo) -> None:
 
 
 @pytest.mark.usefixtures("setup_integration")
+async def test_labels_in_the_tasks_attribute(hass: HomeAssistant, seeded: FakeOpenTodo, freezer: Any) -> None:
+    """The tasks of a count carry their label names; a label that is gone is left out."""
+    errands, calls = seeded.add_label("errands"), seeded.add_label("calls")
+    seeded.tasks["t-inbox"]["labels"] = [calls["id"], "gone", errands["id"]]
+    seeded.tasks["t-work"]["labels"] = [errands["id"]]
+    await tick(hass, freezer, 3)
+    assert hass.states.get(f"{PREFIX}_inbox").attributes["tasks"][0]["labels"] == ["calls", "errands"]
+    assert hass.states.get(f"{PREFIX}_work").attributes["tasks"][0]["labels"] == ["errands"]
+    assert hass.states.get(f"{PREFIX}_earlier").attributes["tasks"][0]["labels"] == []
+
+
+@pytest.mark.usefixtures("setup_integration")
 async def test_earlier_rules(hass: HomeAssistant, seeded: FakeOpenTodo, freezer: Any) -> None:
     """A passed deadline is Earlier unless the task is planned for today; a blocked task is not Earlier."""
     seeded.add_task("Deadline passed", project_id="work", deadline="2026-10-24")

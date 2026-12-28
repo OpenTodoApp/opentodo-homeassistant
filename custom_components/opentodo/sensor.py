@@ -104,6 +104,7 @@ def _summaries(coordinator: OpenTodoCoordinator, tasks: list[dict[str, Any]]) ->
                 "due": moment.isoformat() if moment is not None else None,
                 "priority": task.get("priority", 4),
                 "project": project.get("name") if project else None,
+                "labels": coordinator.data.label_names(task),
             }
         )
     return out

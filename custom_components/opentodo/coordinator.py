@@ -85,6 +85,10 @@ class OpenTodoData:
         """Archived project ids."""
         return {p["id"] for p in self.projects.values() if p.get("archived")}
 
+    def label_names(self, task: dict[str, Any]) -> list[str]:
+        """The names of a task's labels."""
+        return [self.labels[i]["name"] for i in task.get("labels") or [] if i in self.labels]
+
 
 class OpenTodoCoordinator(DataUpdateCoordinator[OpenTodoData]):
     """Keep one account's tasks, projects, labels and sections."""
@@ -222,7 +226,6 @@ class OpenTodoCoordinator(DataUpdateCoordinator[OpenTodoData]):
         """The payload of an `opentodo_task_*` event."""
         data = self.data
         project = data.projects.get(task.get("project_id") or "") if data else None
-        labels = data.labels if data else {}
         moment = logic.due_moment(task.get("due"), self.zone)
         payload: dict[str, Any] = {
             "config_entry_id": self.config_entry.entry_id,
@@ -234,7 +237,7 @@ class OpenTodoCoordinator(DataUpdateCoordinator[OpenTodoData]):
             "due": moment.isoformat() if moment is not None else None,
             "deadline": task.get("deadline"),
             "priority": task.get("priority", 4),
-            "labels": [labels[i]["name"] for i in task.get("labels") or [] if i in labels],
+            "labels": data.label_names(task) if data else [],
             "assignee_id": task.get("assignee_id"),
             "completed_at": task.get("completed_at"),
             "completed_by": task.get("completed_by"),
