@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Today's focus** sensor: how many of the tasks picked for today are still to do, with the tasks as an attribute. Needs OpenTodo 0.17 or later.
+- Frequent task changes no longer put off the regular check, so what OpenTodo does not push still arrives.
+
 ## 0.1.0 (2026-10-25)
 
 First release.

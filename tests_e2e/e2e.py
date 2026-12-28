@@ -334,7 +334,7 @@ async def run() -> None:
         prefix = next(e for e in ours if e.endswith("_today") and e.startswith("sensor.")).removesuffix("_today")
         today = await eventually(lambda: entity(f"{prefix}_today"), "the Today sensor")
         assert today["state"] == "1", today
-        for suffix in ("_earlier", "_inbox", "_home"):
+        for suffix in ("_today_s_focus", "_earlier", "_inbox", "_home"):
             assert await entity(f"{prefix}{suffix}") is not None, suffix
         assert await entity(prefix.replace("sensor.", "calendar.") + "_tasks") is not None
         hooks = (await ot.api("GET", "/webhooks"))["webhooks"]

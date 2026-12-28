@@ -74,6 +74,12 @@ class OpenTodoData:
         """Whether the account uses end-to-end encryption."""
         return bool((self.me.get("encryption") or {}).get("enabled"))
 
+    @property
+    def closed_list(self) -> dict[str, Any] | None:
+        """Today's focus and slots as stored; None from a server older than 0.17."""
+        value = self.me.get("closed_list")
+        return value if isinstance(value, dict) else None
+
     def active_projects(self) -> list[dict[str, Any]]:
         """Live, not archived projects, by position."""
         return sorted(
@@ -203,7 +209,15 @@ class OpenTodoCoordinator(DataUpdateCoordinator[OpenTodoData]):
                 tasks.pop(task["id"], None)
             else:
                 tasks[task["id"]] = task
-        self.async_set_updated_data(replace(self.data, tasks=tasks))
+        data = replace(self.data, tasks=tasks)
+        if not self.last_update_success:
+            # Also schedules a poll, which Home Assistant stops doing after a refused token.
+            self.async_set_updated_data(data)
+            return
+        # Leave the poll timer alone: restarting it on every task change would keep putting off the poll that
+        # brings what OpenTodo does not push (today's focus, labels, sections).
+        self.data = data
+        self.async_update_listeners()
 
     @callback
     def remember_delivery(self, delivery_id: str) -> bool:

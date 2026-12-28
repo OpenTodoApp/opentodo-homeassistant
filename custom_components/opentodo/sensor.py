@@ -1,4 +1,4 @@
-"""Counts: Today, Earlier (late tasks), the Inbox and each project's open tasks."""
+"""Counts: Today, today's focus, Earlier (late tasks), the Inbox and each project's open tasks."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import logic
 from .const import MAX_ATTRIBUTE_TASKS
-from .coordinator import OpenTodoConfigEntry, OpenTodoCoordinator
+from .coordinator import OpenTodoConfigEntry, OpenTodoCoordinator, OpenTodoData
 from .entity import OpenTodoEntity, remove_stale_entities
 from .todo import exposed_projects
 
@@ -37,6 +37,12 @@ def earlier_tasks(coordinator: OpenTodoCoordinator) -> list[dict[str, Any]]:
     return [t for t in today_tasks(coordinator) if t["id"] not in blocked and logic.is_earlier(t, today, zone)]
 
 
+def focus_tasks(coordinator: OpenTodoCoordinator) -> list[dict[str, Any]]:
+    """Today's focus: the tasks picked for today that are still to do, in the picked order."""
+    data = coordinator.data
+    return logic.focus_tasks(data.closed_list or {}, data.tasks, coordinator.today(), coordinator.zone)
+
+
 def inbox_tasks(coordinator: OpenTodoCoordinator) -> list[dict[str, Any]]:
     """The Inbox: open tasks with no project and no schedule."""
     data = coordinator.data
@@ -57,10 +63,17 @@ class OpenTodoSensorDescription(SensorEntityDescription):
     """A count of tasks."""
 
     tasks_fn: Callable[[OpenTodoCoordinator], list[dict[str, Any]]]
+    supported_fn: Callable[[OpenTodoData], bool] = lambda _: True
 
 
 SENSORS: tuple[OpenTodoSensorDescription, ...] = (
     OpenTodoSensorDescription(key="today", translation_key="today", tasks_fn=today_tasks),
+    OpenTodoSensorDescription(
+        key="focus",
+        translation_key="focus",
+        tasks_fn=focus_tasks,
+        supported_fn=lambda data: data.closed_list is not None,
+    ),
     OpenTodoSensorDescription(key="earlier", translation_key="earlier", tasks_fn=earlier_tasks),
     OpenTodoSensorDescription(key="inbox", translation_key="inbox", tasks_fn=inbox_tasks),
 )
@@ -110,7 +123,7 @@ def _summaries(coordinator: OpenTodoCoordinator, tasks: list[dict[str, Any]]) ->
 
 
 class OpenTodoCountSensor(OpenTodoEntity, SensorEntity):
-    """How many tasks are in Today, Earlier or the Inbox."""
+    """How many tasks are in Today, today's focus, Earlier or the Inbox."""
 
     entity_description: OpenTodoSensorDescription
     _attr_state_class = SensorStateClass.MEASUREMENT
@@ -119,6 +132,11 @@ class OpenTodoCountSensor(OpenTodoEntity, SensorEntity):
         """One count."""
         super().__init__(coordinator, description.key)
         self.entity_description = description
+
+    @property
+    def available(self) -> bool:
+        """Unavailable while the server does not report what this sensor counts."""
+        return super().available and self.entity_description.supported_fn(self.coordinator.data)
 
     @property
     def native_value(self) -> int:

@@ -96,6 +96,10 @@
         "name": "Oggi",
         "unit_of_measurement": "attività"
       },
+      "focus": {
+        "name": "Focus di oggi",
+        "unit_of_measurement": "attività"
+      },
       "earlier": {
         "name": "Da prima",
         "unit_of_measurement": "attività"

@@ -44,6 +44,14 @@ class FakeOpenTodo:
         self.not_opentodo = False
         self.encrypted = False
         self.allow_private = False
+        # None: a server older than 0.17, without closed_list in /me.
+        self.closed_list: dict[str, Any] | None = {
+            "limit": 0,
+            "focus_date": "",
+            "focus": "",
+            "slots_date": "",
+            "slots": "",
+        }
         self.tokens = {
             TOKEN: ("full", USER_ID),
             READ_TOKEN: ("read", USER_ID),
@@ -195,6 +203,7 @@ class FakeOpenTodo:
             "encryption": {"enabled": self.encrypted, "keyVersion": 1 if self.encrypted else 0},
             "mfa": {"enrolled": False},
             "agent_excluded_projects": [],
+            **({"closed_list": dict(self.closed_list)} if self.closed_list is not None else {}),
         }
 
     def _create(

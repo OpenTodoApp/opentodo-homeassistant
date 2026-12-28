@@ -163,6 +163,28 @@ def is_earlier(task: Task, today: str, zone: tzinfo) -> bool:
     return (due is not None and due < today) or (deadline is not None and deadline < today and due != today)
 
 
+def focus_tasks[T: Mapping[str, Any]](
+    closed_list: Mapping[str, Any], tasks: Mapping[str, T], today: str, zone: tzinfo
+) -> list[T]:
+    """Today's focus as the app shows it (web/src/lib/review.ts): the tasks picked today that are still to do.
+
+    `closed_list` is the object of `GET /api/v1/me`. A repeating task moves on when it is
+    done, so it counts as done today when one of its occurrences was completed today.
+    """
+    if closed_list.get("focus_date") != today:
+        return []
+    ids = [task_id.strip() for task_id in (closed_list.get("focus") or "").split(",")]
+    done_today = {
+        task["series_id"]
+        for task in tasks.values()
+        if task.get("series_id")
+        and task.get("completed_at")
+        and not task.get("deleted_at")
+        and datetime.fromtimestamp(task["completed_at"] / 1000, zone).date().isoformat() == today
+    }
+    return [tasks[i] for i in ids if i in tasks and is_open(tasks[i]) and i not in done_today]
+
+
 def counts_open(task: Task, today: str) -> bool:
     """Counted in the sidebar (Inbox, projects): open and active."""
     return is_open(task) and is_active(task, today)

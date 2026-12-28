@@ -7,7 +7,7 @@ It talks only to your own OpenTodo server. It needs no extra Python packages and
 ## What you get
 
 - **To-do lists**: the Inbox, Today and one list per project. Add, rename, complete, reopen, reschedule, reorder and delete tasks from Home Assistant. Text you add is read with OpenTodo's quick-add syntax, so `milk tomorrow #Home p1 @errands` becomes the task "milk" in Home, due tomorrow, priority 1, labelled errands.
-- **Counts**: Today, Earlier (the late tasks at the top of Today), the Inbox, and each project's open tasks, each with the first tasks as an attribute.
+- **Counts**: Today, Today's focus (the picked tasks still to do, in their order; needs OpenTodo 0.17 or later), Earlier (the late tasks at the top of Today), the Inbox, and each project's open tasks, each with the first tasks as an attribute.
 - **Calendar**: tasks with a do-on date. A task with a time is a block of its estimate (30 minutes without one).
 - **Events**: `opentodo_task_created`, `opentodo_task_updated`, `opentodo_task_completed`, `opentodo_task_reopened`, `opentodo_task_deleted`, `opentodo_task_assigned` and `opentodo_task_due`.
 - **Action**: `opentodo.add_task` adds a task (quick-add syntax, optional project, due date, priority, labels and notes) and returns it.
@@ -86,6 +86,7 @@ actions:
 
 ## Limits
 
+- OpenTodo does not push a change of today's focus. Its sensor follows at the next check: every 2 minutes by default, every 15 with instant updates, or your own interval if that is longer.
 - Lists are flat: subtasks are listed after their parent.
 - Removing an item, or "clear completed", moves tasks to OpenTodo's Trash, where they can be restored.
 - Dates without a time zone are read in Home Assistant's time zone. The app's "day starts at" preference is not applied.

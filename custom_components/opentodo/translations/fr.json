@@ -96,6 +96,10 @@
         "name": "Aujourd'hui",
         "unit_of_measurement": "tâches"
       },
+      "focus": {
+        "name": "Focus du jour",
+        "unit_of_measurement": "tâches"
+      },
       "earlier": {
         "name": "Plus tôt",
         "unit_of_measurement": "tâches"

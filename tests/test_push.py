@@ -24,7 +24,7 @@ from custom_components.opentodo.const import (
 from custom_components.opentodo.push import signature
 
 from .conftest import tick
-from .fake_opentodo import FakeOpenTodo
+from .fake_opentodo import TOKEN, FakeOpenTodo
 
 
 @pytest.fixture
@@ -148,6 +148,48 @@ async def test_bad_deliveries_refused(
     assert resp.status == 401
     await hass.async_block_till_done()
     assert created == []
+
+
+@pytest.mark.usefixtures("allow_private")
+async def test_task_events_do_not_postpone_the_poll(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    seeded: FakeOpenTodo,
+    hass_client_no_auth: Any,
+    freezer: Any,
+) -> None:
+    """What OpenTodo does not push, like today's focus, still arrives while tasks keep changing."""
+    # The first poll was scheduled before push was active; from here on they are 15 minutes apart.
+    await tick(hass, freezer, 3)
+    seeded.closed_list.update(focus_date="2026-10-25", focus="t-work")
+    for n in range(2):
+        await tick(hass, freezer, 10)
+        payload = body("task.updated", dict(seeded.tasks["t-inbox"]), delivery=f"d-{n}")
+        assert await deliver(hass_client_no_auth, setup_integration, payload) == 200
+        await hass.async_block_till_done(wait_background_tasks=True)
+    assert hass.states.get("sensor.olivia_opentodo_test_today_s_focus").state == "1"
+
+
+@pytest.mark.usefixtures("allow_private")
+async def test_task_event_after_a_refused_token_polls_again(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    seeded: FakeOpenTodo,
+    hass_client_no_auth: Any,
+    freezer: Any,
+) -> None:
+    """Home Assistant stops polling after a refused token; a delivery starts it again."""
+    focus = "sensor.olivia_opentodo_test_today_s_focus"
+    account = seeded.tokens.pop(TOKEN)
+    await tick(hass, freezer, 3)
+    assert hass.states.get(focus).state == "unavailable"
+
+    seeded.tokens[TOKEN] = account
+    seeded.closed_list.update(focus_date="2026-10-25", focus="t-work")
+    payload = body("task.updated", dict(seeded.tasks["t-inbox"]))
+    assert await deliver(hass_client_no_auth, setup_integration, payload) == 200
+    await tick(hass, freezer, 16)
+    assert hass.states.get(focus).state == "1"
 
 
 @pytest.mark.usefixtures("allow_private")
