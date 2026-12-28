@@ -96,6 +96,10 @@
         "name": "Hoje",
         "unit_of_measurement": "tarefas"
       },
+      "focus": {
+        "name": "Foco de hoje",
+        "unit_of_measurement": "tarefas"
+      },
       "earlier": {
         "name": "De antes",
         "unit_of_measurement": "tarefas"

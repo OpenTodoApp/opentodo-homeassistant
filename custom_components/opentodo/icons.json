@@ -6,6 +6,7 @@
     },
     "sensor": {
       "today": { "default": "mdi:calendar-today" },
+      "focus": { "default": "mdi:bullseye-arrow" },
       "earlier": { "default": "mdi:calendar-alert" },
       "inbox": { "default": "mdi:inbox" },
       "project": { "default": "mdi:format-list-checks" }

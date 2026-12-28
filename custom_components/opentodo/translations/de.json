@@ -96,6 +96,10 @@
         "name": "Heute",
         "unit_of_measurement": "Aufgaben"
       },
+      "focus": {
+        "name": "Fokus für heute",
+        "unit_of_measurement": "Aufgaben"
+      },
       "earlier": {
         "name": "Von früher",
         "unit_of_measurement": "Aufgaben"
