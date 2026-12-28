@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The `tasks` attribute of the counts includes each task's labels.
+
 ## 0.1.0 (2026-10-25)
 
 First release.

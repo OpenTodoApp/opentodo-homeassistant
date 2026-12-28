@@ -7,7 +7,7 @@ It talks only to your own OpenTodo server. It needs no extra Python packages and
 ## What you get
 
 - **To-do lists**: the Inbox, Today and one list per project. Add, rename, complete, reopen, reschedule, reorder and delete tasks from Home Assistant. Text you add is read with OpenTodo's quick-add syntax, so `milk tomorrow #Home p1 @errands` becomes the task "milk" in Home, due tomorrow, priority 1, labelled errands.
-- **Counts**: Today, Earlier (the late tasks at the top of Today), the Inbox, and each project's open tasks, each with the first tasks as an attribute.
+- **Counts**: Today, Earlier (the late tasks at the top of Today), the Inbox, and each project's open tasks, each with the first tasks (title, due, priority, project and labels) as an attribute.
 - **Calendar**: tasks with a do-on date. A task with a time is a block of its estimate (30 minutes without one).
 - **Events**: `opentodo_task_created`, `opentodo_task_updated`, `opentodo_task_completed`, `opentodo_task_reopened`, `opentodo_task_deleted`, `opentodo_task_assigned` and `opentodo_task_due`.
 - **Action**: `opentodo.add_task` adds a task (quick-add syntax, optional project, due date, priority, labels and notes) and returns it.
