@@ -151,11 +151,52 @@
     "entry_required": {
       "message": "Hay más de una cuenta de OpenTodo configurada: elige una."
     },
+    "update_fields_required": {
+      "message": "Indica al menos un campo que actualizar."
+    },
     "project_not_found": {
       "message": "No hay ningún proyecto llamado {project}."
     }
   },
   "services": {
+    "update_task": {
+      "name": "Actualizar tarea",
+      "description": "Actualiza una tarea de OpenTodo por su id global y devuelve la tarea actualizada.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Cuenta",
+          "description": "La cuenta de OpenTodo, cuando hay más de una configurada."
+        },
+        "task_id": {
+          "name": "Id de tarea",
+          "description": "El id global de la tarea en OpenTodo, por ejemplo, el de un evento."
+        },
+        "title": {
+          "name": "Título",
+          "description": "El nuevo título de la tarea."
+        },
+        "description": {
+          "name": "Notas",
+          "description": "Las notas de la tarea (Markdown)."
+        },
+        "due_date": {
+          "name": "Fecha",
+          "description": "El día en que hacerla. Usa null para borrar la fecha."
+        },
+        "due_datetime": {
+          "name": "Fecha y hora",
+          "description": "El día y la hora en que hacerla. Usa null para borrar la fecha."
+        },
+        "status": {
+          "name": "Estado",
+          "description": "Establecer como completada o pendiente."
+        },
+        "priority": {
+          "name": "Prioridad",
+          "description": "1 es la más alta, 4 la predeterminada."
+        }
+      }
+    },
     "add_task": {
       "name": "Añadir tarea",
       "description": "Añade una tarea a OpenTodo. El texto puede usar la sintaxis de añadido rápido, como \"leche mañana #Casa p1 @recados\". Devuelve la tarea nueva.",

@@ -20,6 +20,11 @@ async def add_task(hass: HomeAssistant, **data: Any) -> dict[str, Any]:
     return await hass.services.async_call(DOMAIN, "add_task", data, blocking=True, return_response=True)
 
 
+async def update_task(hass: HomeAssistant, **data: Any) -> dict[str, Any]:
+    """Run opentodo.update_task and return its answer."""
+    return await hass.services.async_call(DOMAIN, "update_task", data, blocking=True, return_response=True)
+
+
 @pytest.mark.usefixtures("setup_integration")
 async def test_add_task_returns_the_task(hass: HomeAssistant, seeded: FakeOpenTodo) -> None:
     """The action reads quick-add syntax and answers with the new task."""
@@ -67,6 +72,41 @@ async def test_add_task_errors(hass: HomeAssistant, seeded: FakeOpenTodo, setup_
         await add_task(hass, text="x")
     result = await add_task(hass, text="y", config_entry_id=second.entry_id)
     assert result["task"]["title"] == "y"
+
+
+@pytest.mark.usefixtures("setup_integration")
+async def test_update_task_by_global_id(hass: HomeAssistant, seeded: FakeOpenTodo) -> None:
+    """An action can reschedule a task without targeting its project's todo entity."""
+    result = await update_task(
+        hass,
+        task_id="t-work",
+        title="Send the report",
+        due_datetime="2026-10-25 10:15:00",
+        priority=1,
+    )
+    assert seeded.tasks["t-work"]["title"] == "Send the report"
+    assert seeded.tasks["t-work"]["due"] == {"date": "2026-10-25", "time": "10:15"}
+    assert seeded.tasks["t-work"]["priority"] == 1
+    assert result["task"]["project_name"] == "Work"
+    assert result["task"]["due_value"] == {"date": "2026-10-25", "time": "10:15"}
+
+
+@pytest.mark.usefixtures("setup_integration")
+async def test_update_task_can_clear_due_and_requires_a_field(hass: HomeAssistant, seeded: FakeOpenTodo) -> None:
+    """A null due value clears the date; an id by itself is not a silent no-op."""
+    await update_task(hass, task_id="t-today", due_date=None)
+    assert seeded.tasks["t-today"]["due"] is None
+    with pytest.raises(ServiceValidationError, match="provide at least one field"):
+        await update_task(hass, task_id="t-today")
+
+
+@pytest.mark.usefixtures("setup_integration")
+async def test_update_task_status(hass: HomeAssistant, seeded: FakeOpenTodo) -> None:
+    """The action maps task statuses to OpenTodo's completion timestamp."""
+    await update_task(hass, task_id="t-done", status="needs_action")
+    assert seeded.tasks["t-done"]["completed_at"] is None
+    await update_task(hass, task_id="t-today", status="completed")
+    assert seeded.tasks["t-today"]["completed_at"] is not None
 
 
 @pytest.mark.usefixtures("setup_integration")

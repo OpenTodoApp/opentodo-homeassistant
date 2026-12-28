@@ -10,7 +10,7 @@ It talks only to your own OpenTodo server. It needs no extra Python packages and
 - **Counts**: Today, Earlier (the late tasks at the top of Today), the Inbox, and each project's open tasks, each with the first tasks as an attribute.
 - **Calendar**: tasks with a do-on date. A task with a time is a block of its estimate (30 minutes without one).
 - **Events**: `opentodo_task_created`, `opentodo_task_updated`, `opentodo_task_completed`, `opentodo_task_reopened`, `opentodo_task_deleted`, `opentodo_task_assigned` and `opentodo_task_due`.
-- **Action**: `opentodo.add_task` adds a task (quick-add syntax, optional project, due date, priority, labels and notes) and returns it.
+- **Actions**: `opentodo.add_task` adds a task (quick-add syntax, optional project, due date, priority, labels and notes); `opentodo.update_task` updates a task by its global ID, without needing its project list. Both return the task.
 - **Assist**: "add bread to the Home list" and "check off bread from the Home list" work through Home Assistant's own list intents.
 - **Instant updates**: the integration creates an OpenTodo webhook that calls Home Assistant, so changes arrive within a second. Without it, it checks every few minutes.
 
@@ -82,6 +82,16 @@ actions:
   - action: notify.mobile_app_phone
     data:
       message: "{{ trigger.event.data.title }} is done"
+```
+
+`opentodo.update_task` accepts `task_id` and optional fields such as `due_datetime`, `due_date`, `title`, `description`, `status` and `priority`. For example, reschedule a task due 15 minutes from now:
+
+```yaml
+actions:
+  - action: opentodo.update_task
+    data:
+      task_id: "{{ trigger.event.data.task_id }}"
+      due_datetime: "{{ now() + timedelta(minutes=15) }}"
 ```
 
 ## Limits
