@@ -75,6 +75,7 @@ ISSUE_ENCRYPTED: Final = "encrypted_account"
 CIPHERTEXT_PREFIX: Final = "enc:v1:"
 
 SERVICE_ADD_TASK: Final = "add_task"
+SERVICE_UPDATE_TASK: Final = "update_task"
 
 # A task's list order uses gaps of this size, like the web app.
 POSITION_GAP: Final = 1000.0

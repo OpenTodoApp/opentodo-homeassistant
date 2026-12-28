@@ -151,11 +151,52 @@
     "entry_required": {
       "message": "Há mais de uma conta do OpenTodo configurada: escolha uma."
     },
+    "update_fields_required": {
+      "message": "Informe pelo menos um campo para atualizar."
+    },
     "project_not_found": {
       "message": "Não há nenhum projeto chamado {project}."
     }
   },
   "services": {
+    "update_task": {
+      "name": "Atualizar tarefa",
+      "description": "Atualiza uma tarefa do OpenTodo pelo ID global e retorna a tarefa atualizada.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Conta",
+          "description": "A conta do OpenTodo, quando há mais de uma configurada."
+        },
+        "task_id": {
+          "name": "ID da tarefa",
+          "description": "O ID global da tarefa no OpenTodo, por exemplo, o de um evento."
+        },
+        "title": {
+          "name": "Título",
+          "description": "O novo título da tarefa."
+        },
+        "description": {
+          "name": "Notas",
+          "description": "As notas da tarefa (Markdown)."
+        },
+        "due_date": {
+          "name": "Data",
+          "description": "O dia para fazer. Use null para limpar a data."
+        },
+        "due_datetime": {
+          "name": "Data e hora",
+          "description": "O dia e a hora para fazer. Use null para limpar a data."
+        },
+        "status": {
+          "name": "Status",
+          "description": "Definir como concluída ou pendente."
+        },
+        "priority": {
+          "name": "Prioridade",
+          "description": "1 é a mais alta, 4 a padrão."
+        }
+      }
+    },
     "add_task": {
       "name": "Adicionar tarefa",
       "description": "Adiciona uma tarefa ao OpenTodo. O texto pode usar a sintaxe de adição rápida, como \"leite amanhã #Casa p1 @recados\". Retorna a tarefa nova.",

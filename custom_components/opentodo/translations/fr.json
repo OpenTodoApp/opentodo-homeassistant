@@ -151,11 +151,52 @@
     "entry_required": {
       "message": "Plusieurs comptes OpenTodo sont configurés : choisissez-en un."
     },
+    "update_fields_required": {
+      "message": "Indiquez au moins un champ à modifier."
+    },
     "project_not_found": {
       "message": "Il n'y a pas de projet nommé {project}."
     }
   },
   "services": {
+    "update_task": {
+      "name": "Modifier une tâche",
+      "description": "Modifie une tâche OpenTodo par son identifiant global et renvoie la tâche modifiée.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Compte",
+          "description": "Le compte OpenTodo, quand plusieurs sont configurés."
+        },
+        "task_id": {
+          "name": "Identifiant de tâche",
+          "description": "L'identifiant global OpenTodo de la tâche, par exemple celui d'un événement."
+        },
+        "title": {
+          "name": "Titre",
+          "description": "Le nouveau titre de la tâche."
+        },
+        "description": {
+          "name": "Notes",
+          "description": "Les notes de la tâche (Markdown)."
+        },
+        "due_date": {
+          "name": "Date",
+          "description": "Le jour prévu. Utilisez null pour effacer la date."
+        },
+        "due_datetime": {
+          "name": "Date et heure",
+          "description": "Le jour et l'heure prévus. Utilisez null pour effacer la date."
+        },
+        "status": {
+          "name": "Statut",
+          "description": "Définir comme terminée ou à faire."
+        },
+        "priority": {
+          "name": "Priorité",
+          "description": "1 est la plus élevée, 4 la priorité par défaut."
+        }
+      }
+    },
     "add_task": {
       "name": "Ajouter une tâche",
       "description": "Ajoute une tâche à OpenTodo. Le texte peut utiliser la syntaxe d'ajout rapide, comme « lait demain #Maison p1 @courses ». Renvoie la nouvelle tâche.",

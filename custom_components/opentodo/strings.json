@@ -151,11 +151,52 @@
     "entry_required": {
       "message": "More than one OpenTodo account is set up: choose one."
     },
+    "update_fields_required": {
+      "message": "Provide at least one field to update."
+    },
     "project_not_found": {
       "message": "There is no project called {project}."
     }
   },
   "services": {
+    "update_task": {
+      "name": "Update task",
+      "description": "Updates an OpenTodo task by its global task ID and returns the updated task.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Account",
+          "description": "The OpenTodo account, when more than one is set up."
+        },
+        "task_id": {
+          "name": "Task ID",
+          "description": "The task's global OpenTodo ID, such as one from an event."
+        },
+        "title": {
+          "name": "Title",
+          "description": "The task's new title."
+        },
+        "description": {
+          "name": "Notes",
+          "description": "The task's notes (Markdown)."
+        },
+        "due_date": {
+          "name": "Due date",
+          "description": "The day to do it. Set to null to clear the due date."
+        },
+        "due_datetime": {
+          "name": "Due date and time",
+          "description": "The day and time to do it. Set to null to clear the due date."
+        },
+        "status": {
+          "name": "Status",
+          "description": "Set to completed or needs action."
+        },
+        "priority": {
+          "name": "Priority",
+          "description": "1 is the highest, 4 the default."
+        }
+      }
+    },
     "add_task": {
       "name": "Add task",
       "description": "Adds a task to OpenTodo. The text may use quick-add syntax, such as \"milk tomorrow #Home p1 @errands\". Returns the new task.",

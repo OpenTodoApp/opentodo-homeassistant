@@ -38,3 +38,42 @@ add_task:
       default: true
       selector:
         boolean:
+
+update_task:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: opentodo
+    task_id:
+      required: true
+      example: "a1b2c3d4-..."
+      selector:
+        text:
+    title:
+      selector:
+        text:
+    description:
+      selector:
+        text:
+          multiline: true
+    due_date:
+      selector:
+        date:
+    due_datetime:
+      selector:
+        datetime:
+    status:
+      selector:
+        select:
+          options:
+            - label: Needs action
+              value: needs_action
+            - label: Completed
+              value: completed
+    priority:
+      selector:
+        number:
+          min: 1
+          max: 4
+          mode: box

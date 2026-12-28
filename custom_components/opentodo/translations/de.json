@@ -151,11 +151,52 @@
     "entry_required": {
       "message": "Mehr als ein OpenTodo-Konto ist eingerichtet: Wähle eines."
     },
+    "update_fields_required": {
+      "message": "Gib mindestens ein zu änderndes Feld an."
+    },
     "project_not_found": {
       "message": "Es gibt kein Projekt namens {project}."
     }
   },
   "services": {
+    "update_task": {
+      "name": "Aufgabe aktualisieren",
+      "description": "Aktualisiert eine OpenTodo-Aufgabe anhand ihrer globalen ID und gibt sie zurück.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Konto",
+          "description": "Das OpenTodo-Konto, wenn mehr als eines eingerichtet ist."
+        },
+        "task_id": {
+          "name": "Aufgaben-ID",
+          "description": "Die globale OpenTodo-ID der Aufgabe, zum Beispiel aus einem Ereignis."
+        },
+        "title": {
+          "name": "Titel",
+          "description": "Der neue Titel der Aufgabe."
+        },
+        "description": {
+          "name": "Notizen",
+          "description": "Die Notizen der Aufgabe (Markdown)."
+        },
+        "due_date": {
+          "name": "Fälligkeitsdatum",
+          "description": "Der Tag, an dem sie erledigt werden soll. Mit null wird das Datum gelöscht."
+        },
+        "due_datetime": {
+          "name": "Fälligkeitsdatum und -zeit",
+          "description": "Tag und Uhrzeit, zu der sie erledigt werden soll. Mit null wird das Datum gelöscht."
+        },
+        "status": {
+          "name": "Status",
+          "description": "Auf erledigt oder offen setzen."
+        },
+        "priority": {
+          "name": "Priorität",
+          "description": "1 ist die höchste, 4 die Standardpriorität."
+        }
+      }
+    },
     "add_task": {
       "name": "Aufgabe hinzufügen",
       "description": "Fügt OpenTodo eine Aufgabe hinzu. Der Text darf die Schnelleingabe nutzen, etwa \"Milch morgen #Zuhause p1 @Besorgungen\". Gibt die neue Aufgabe zurück.",

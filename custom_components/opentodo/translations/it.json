@@ -151,11 +151,52 @@
     "entry_required": {
       "message": "Sono configurati più account OpenTodo: scegline uno."
     },
+    "update_fields_required": {
+      "message": "Indica almeno un campo da aggiornare."
+    },
     "project_not_found": {
       "message": "Non c'è nessun progetto chiamato {project}."
     }
   },
   "services": {
+    "update_task": {
+      "name": "Aggiorna attività",
+      "description": "Aggiorna un'attività OpenTodo tramite il suo ID globale e restituisce l'attività aggiornata.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Account",
+          "description": "L'account OpenTodo, quando ne sono configurati più di uno."
+        },
+        "task_id": {
+          "name": "ID attività",
+          "description": "L'ID globale dell'attività OpenTodo, ad esempio quello di un evento."
+        },
+        "title": {
+          "name": "Titolo",
+          "description": "Il nuovo titolo dell'attività."
+        },
+        "description": {
+          "name": "Note",
+          "description": "Le note dell'attività (Markdown)."
+        },
+        "due_date": {
+          "name": "Data",
+          "description": "Il giorno in cui farla. Usa null per cancellare la data."
+        },
+        "due_datetime": {
+          "name": "Data e ora",
+          "description": "Il giorno e l'ora in cui farla. Usa null per cancellare la data."
+        },
+        "status": {
+          "name": "Stato",
+          "description": "Imposta come completata o da fare."
+        },
+        "priority": {
+          "name": "Priorità",
+          "description": "1 è la più alta, 4 quella predefinita."
+        }
+      }
+    },
     "add_task": {
       "name": "Aggiungi attività",
       "description": "Aggiunge un'attività a OpenTodo. Il testo può usare la sintassi di aggiunta rapida, come \"latte domani #Casa p1 @commissioni\". Restituisce la nuova attività.",
