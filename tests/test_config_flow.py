@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from homeassistant.config_entries import SOURCE_USER
+from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
 from homeassistant.const import CONF_TOKEN, CONF_URL
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
@@ -155,3 +155,43 @@ async def test_options(hass: HomeAssistant, setup_integration: MockConfigEntry) 
     assert hass.states.get("todo.home") is None
     assert hass.states.get("todo.work") is not None
     assert setup_integration.runtime_data.update_interval.total_seconds() == 300
+
+
+@pytest.mark.parametrize("options", [{CONF_PUSH: False, CONF_ALL_PROJECTS: False, CONF_PROJECTS: ["home", "work"]}])
+@pytest.mark.parametrize("gone", ["deleted", "archived"])
+async def test_options_drop_gone_projects(
+    hass: HomeAssistant, setup_integration: MockConfigEntry, seeded: FakeOpenTodo, gone: str
+) -> None:
+    """A selected project that was deleted or archived does not block saving and leaves the selection."""
+    if gone == "deleted":
+        del seeded.projects["home"]
+    else:
+        seeded.projects["home"]["archived"] = True
+    await setup_integration.runtime_data.async_refresh()
+    result = await hass.config_entries.options.async_init(setup_integration.entry_id)
+    projects = next(k for k in result["data_schema"].schema if k == CONF_PROJECTS)
+    assert projects.default() == ["work"]
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {CONF_ALL_PROJECTS: False})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert setup_integration.options[CONF_PROJECTS] == ["work"]
+
+
+@pytest.mark.parametrize("options", [{CONF_PUSH: False, CONF_ALL_PROJECTS: False, CONF_PROJECTS: ["work"]}])
+async def test_options_keep_projects_while_offline(
+    hass: HomeAssistant, config_entry: MockConfigEntry, seeded: FakeOpenTodo
+) -> None:
+    """Without data from the server the form has no projects, and saving keeps the selection."""
+    seeded.offline = True
+    config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert config_entry.state is ConfigEntryState.SETUP_RETRY
+    result = await hass.config_entries.options.async_init(config_entry.entry_id)
+    assert CONF_PROJECTS not in result["data_schema"].schema
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {CONF_ALL_PROJECTS: False, CONF_SCAN_INTERVAL: 5}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert config_entry.options[CONF_PROJECTS] == ["work"]
+    assert config_entry.options[CONF_SCAN_INTERVAL] == 5

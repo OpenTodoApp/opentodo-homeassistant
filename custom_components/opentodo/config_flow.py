@@ -232,20 +232,29 @@ class OpenTodoOptionsFlow(OptionsFlowWithReload):
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """One form with every option."""
+        options = self.config_entry.options
         if user_input is not None:
             if not user_input.get(CONF_HA_URL):
                 user_input.pop(CONF_HA_URL, None)
+            if CONF_PROJECTS not in user_input and CONF_PROJECTS in options:
+                # The form had no project list (no data from the server): keep the choice.
+                user_input[CONF_PROJECTS] = options[CONF_PROJECTS]
             return self.async_create_entry(data=user_input)
-        options = self.config_entry.options
         coordinator = getattr(self.config_entry, "runtime_data", None)
-        projects = coordinator.data.active_projects() if coordinator is not None and coordinator.data else []
-        choices = [SelectOptionDict(value=p["id"], label=str(p.get("name", p["id"]))) for p in projects]
+        project_field: dict[Any, Any] = {}
+        if coordinator is not None and coordinator.data:
+            projects = coordinator.data.active_projects()
+            choices = [SelectOptionDict(value=p["id"], label=str(p.get("name", p["id"]))) for p in projects]
+            # A deleted or archived project is no longer a choice, so it cannot stay selected.
+            known = {p["id"] for p in projects}
+            selected = [p for p in options.get(CONF_PROJECTS, []) if p in known]
+            project_field[vol.Optional(CONF_PROJECTS, default=selected)] = SelectSelector(
+                SelectSelectorConfig(options=choices, multiple=True, mode=SelectSelectorMode.LIST)
+            )
         schema = vol.Schema(
             {
                 vol.Required(CONF_ALL_PROJECTS, default=options.get(CONF_ALL_PROJECTS, True)): BooleanSelector(),
-                vol.Optional(CONF_PROJECTS, default=options.get(CONF_PROJECTS, [])): SelectSelector(
-                    SelectSelectorConfig(options=choices, multiple=True, mode=SelectSelectorMode.LIST)
-                ),
+                **project_field,
                 vol.Required(CONF_TODAY_LIST, default=options.get(CONF_TODAY_LIST, True)): BooleanSelector(),
                 vol.Required(
                     CONF_COMPLETED_DAYS, default=options.get(CONF_COMPLETED_DAYS, DEFAULT_COMPLETED_DAYS)
